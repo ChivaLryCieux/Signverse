@@ -59,15 +59,24 @@ namespace Skills
         
 
         // 攀爬是持续检测型技能，激活时不需要额外处理。
+        public override float GroundMoveSpeed => moveSpeed;
+
         public override void OnActivate(GameObject user, PlayerCC controller, PlayerCC.Posture posture) { }
+        public override void OnUnequipped(PlayerCC owner) => owner.AnimationBrain?.CancelLadder();
 
         // 每帧检测可攀爬面、输入和当前姿态，调度进入/维持/退出攀爬。
         public override void OnUpdate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
         {
+            if (controller.AnimationBrain != null)
+            {
+                float axis = controller.GetMoveInput().y;
+                controller.AnimationBrain.ReadLadderInput(Mathf.Abs(axis) > inputThreshold ? axis : 0f, climbSpeed);
+                return;
+            }
             
-            Animator animator = user.GetComponentInChildren<Animator>();
+            Animator animator = controller.AnimationBrain == null ? user.GetComponentInChildren<Animator>() : null;
 
-            bool climbExitUpAnimating = animator != null && animator.GetBool("Climb_Exit_Up");
+            bool climbExitUpAnimating = controller.AnimationBrain != null ? controller.AnimationBrain.IsVaulting : animator != null && animator.GetBool("Climb_Exit_Up");
             if (climbExitUpAnimating)
             {
                 if (!wasClimbExitUpAnimating)
@@ -126,6 +135,7 @@ namespace Skills
         private void MoveHorizontal(PlayerCC controller)
         {
             Vector2 input = controller.GetMoveInput();
+            if (controller.AnimationBrain != null) return;
             float horizontal = input.x;
 
             if (Mathf.Abs(horizontal) <= 0.01f)
@@ -210,7 +220,7 @@ namespace Skills
         private void MoveClimb(PlayerCC controller, float vertical)
         {
             Vector3 climbDelta = new Vector3(0f, vertical * climbSpeed, 0f);
-            controller.GetCharacterController().Move(climbDelta * Time.deltaTime);
+            controller.MoveCharacter(climbDelta * Time.deltaTime);
         }
 
         // 在 Scene 视图绘制前方攀爬检测射线。

@@ -17,11 +17,7 @@ namespace Skills
                 return;
             }
 
-            float horizontalInput = Mathf.Abs(controller.GetMoveInput().x);
-            controller.SetJumpType(horizontalInput > runJumpInputThreshold ? 1 : 0);
-
-            float verticalVel = Mathf.Sqrt(jumpHeight * -2f * controller.gravity);
-            controller.SetVerticalVelocity(verticalVel);
+            controller.TryJump(jumpHeight);
         }
 
         public override void OnUpdate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)

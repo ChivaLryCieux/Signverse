@@ -13,6 +13,8 @@ namespace Skills
 
         // ===== 物理控制 =====
         // 被动技能，激活入口不需要处理。
+        public override float GroundMoveSpeed => moveSpeed;
+
         public override void OnActivate(GameObject user, PlayerCC controller, PlayerCC.Posture posture) { }
 
         public override void OnUpdate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
@@ -22,6 +24,7 @@ namespace Skills
 
             RequestCloakEffect(user, isStationary);
 
+            if (controller.AnimationBrain != null) return;
             float horizontal = input.x;
             if (Mathf.Abs(horizontal) <= 0.01f)
             {

@@ -35,11 +35,12 @@ public class PickupUISlotView : MonoBehaviour,
 
     private PickupUIController owner;
     private SlotRole role;
-    private PickupItemId itemId;
+    private PickupUIController.PickupUiEntry item;
+    public Sprite DisplayedIcon => iconImage != null ? iconImage.sprite : null;
     private int equippedIndex = -1;
     private Vector3 baseScale = Vector3.one;
     private bool initialized;
-    private bool hasItem;
+    private bool dragAttempted;
     private bool hasBaseScale;
     private bool selected;
     private bool wasDragging;
@@ -99,14 +100,13 @@ public class PickupUISlotView : MonoBehaviour,
         return new Vector2(64f, 64f);
     }
 
-    public void InitializeUnlockSlot(PickupUIController controller, PickupItemId id, Sprite icon)
+    public void InitializeUnlockSlot(PickupUIController controller, PickupUIController.PickupUiEntry entry, Sprite icon)
     {
         owner = controller;
         role = SlotRole.Unlock;
-        itemId = id;
+        item = entry;
         equippedIndex = -1;
         initialized = true;
-        hasItem = true;
         selected = false;
         hovering = false;
         isDropTarget = false;
@@ -125,7 +125,7 @@ public class PickupUISlotView : MonoBehaviour,
         role = SlotRole.Equipped;
         equippedIndex = index;
         initialized = true;
-        hasItem = false;
+        item = null;
         selected = false;
         hovering = false;
         isDropTarget = false;
@@ -137,16 +137,15 @@ public class PickupUISlotView : MonoBehaviour,
         ApplyVisual();
     }
 
-    public void SetItem(PickupItemId id, Sprite icon)
+    public void SetItem(PickupUIController.PickupUiEntry entry, Sprite icon)
     {
-        itemId = id;
-        hasItem = true;
+        item = entry;
         SetIcon(icon);
     }
 
     public void ClearIcon()
     {
-        hasItem = false;
+        item = null;
 
         if (iconImage != null)
         {
@@ -162,48 +161,28 @@ public class PickupUISlotView : MonoBehaviour,
 
     // ── 拖动接口 ──
 
+    private bool HasInteractiveItem => initialized && owner != null && item != null &&
+        owner.IsUnlocked(item.id) && (role == SlotRole.Unlock || owner.IsEquippedSlotUnlocked(equippedIndex));
+
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        dragAttempted = false;
         wasDragging = false;
     }
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (!initialized || owner == null || eventData.button != PointerEventData.InputButton.Left)
-        {
-            return;
-        }
-
-        Vector3 sourcePos = GetIconScreenPosition();
-
-        if (role == SlotRole.Unlock && hasItem)
-        {
-            if (owner.BeginDragFromUnlockSlot(itemId, sourcePos))
-            {
-                wasDragging = true;
-                PlayClickSfx();
-            }
-            else
-            {
-                wasDragging = false;
-            }
-        }
-        else if (role == SlotRole.Equipped && hasItem && owner.IsEquippedSlotUnlocked(equippedIndex))
-        {
-            if (owner.BeginDragFromEquippedSlot(equippedIndex, sourcePos))
-            {
-                wasDragging = true;
-                PlayClickSfx();
-            }
-            else
-            {
-                wasDragging = false;
-            }
-        }
-        else
-        {
-            wasDragging = false;
-        }
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        // 超过 EventSystem 的拖拽阈值就消费单击，即使这次装配被拒绝或触发了模仿选择。
+        eventData.eligibleForClick = false;
+        dragAttempted = true;
+        if (!HasInteractiveItem) return;
+        var sourcePos = GetIconScreenPosition();
+        wasDragging = role == SlotRole.Unlock
+            ? owner.BeginDragFromUnlockSlot(item.id, sourcePos)
+            : owner.BeginDragFromEquippedSlot(equippedIndex, sourcePos);
+        if (wasDragging) PlayClickSfx();
     }
 
     public void OnDrag(PointerEventData eventData)
@@ -224,60 +203,16 @@ public class PickupUISlotView : MonoBehaviour,
         }
     }
 
-    // ── 点击接口（仅保留右键详情面板）──
-
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (!initialized || owner == null)
-        {
-            return;
-        }
-
-        // 左键拖动结束后不再触发点击
-        if (eventData.button == PointerEventData.InputButton.Left && wasDragging)
-        {
-            wasDragging = false;
-            return;
-        }
-
-        // 模仿目标选择状态：左键点击直接确认目标（纯点击路径）
-        if (eventData.button == PointerEventData.InputButton.Left && role == SlotRole.Unlock && hasItem)
-        {
-            if (owner.TryCompleteMimicTargetSelection(itemId))
-            {
-                wasDragging = false;
-                return;
-            }
-        }
-
-        // 右键打开详情面板
-        if (eventData.button == PointerEventData.InputButton.Right)
-        {
-            if (role == SlotRole.Unlock && hasItem)
-            {
-                owner.ShowDetailPanel(itemId);
-            }
-
-            return;
-        }
+        if (eventData.button != PointerEventData.InputButton.Left || dragAttempted ||
+            eventData.dragging || !HasInteractiveItem) return;
+        owner.ClickIcon(item, role);
     }
-
-    // ── 悬停接口 ──
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (!initialized)
-        {
-            return;
-        }
-
-        bool slotUnlocked = role != SlotRole.Equipped || owner == null || owner.IsEquippedSlotUnlocked(equippedIndex);
-        bool interactive = slotUnlocked && hasItem;
-        if (!interactive)
-        {
-            return;
-        }
-
+        if (!HasInteractiveItem) return;
         hovering = true;
         ApplyVisual();
     }

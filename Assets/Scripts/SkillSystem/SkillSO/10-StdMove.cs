@@ -8,11 +8,14 @@ namespace Skills
         [Header("基础移动")]
         public float moveSpeed = 6f;
 
+        public override float GroundMoveSpeed => moveSpeed;
+
         public override void OnActivate(GameObject user, PlayerCC controller, PlayerCC.Posture posture) { }
 
         public override void OnUpdate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
         {
             Vector2 input = controller.GetMoveInput();
+            if (controller.AnimationBrain != null) return;
             float horizontal = input.x;
 
             if (Mathf.Abs(horizontal) <= 0.01f)

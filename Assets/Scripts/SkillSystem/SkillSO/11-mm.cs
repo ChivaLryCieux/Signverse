@@ -18,6 +18,7 @@ namespace Skills
         // 每帧取消重力，读取横向/竖向输入，并通过 CharacterController 执行慢速自由移动。
         public override void OnUpdate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
         {
+            controller.SignalFlight();
             controller.RequestGravitySuppressed();
 
             Vector2 input = controller.GetMoveInput();

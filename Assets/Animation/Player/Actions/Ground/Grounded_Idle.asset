@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab4d67887c6a6b46a0e09c91c4ba7b5, type: 3}
+  m_Name: Grounded_Idle
+  m_EditorClassIdentifier: 
+  _Transition:
+    rid: 183491071416205312
+  BlockedNextActions: []
+  DefaultNextAction: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: 183491071416205312
+      type: {class: PK_ClipTransition, ns: , asm: Assembly-CSharp}
+      data:
+        _FadeDuration: 0.15
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 7400000, guid: 5d7499d2a8bbd0d449e84c6a35588e9f, type: 2}
+        _Speed: 1
+        _NormalizedStartTime: NaN
+        Posture: 0
+        ApplyRootMotion: 0
+        AllowEnter: 1
+        ReturnToIdleOnEnd: 0

@@ -21197,46 +21197,36 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   entries:
-  - id: 0
-    displayName: 
-    rightSideIndex: 0
-    comboCode: 
-    icon: {fileID: 21300000, guid: a7930e5eba0b54f58ae428adb9a440bf, type: 3}
+  - definition: {fileID: 11400000, guid: edac92b29a7445b69658266d0fb54137, type: 2}
     unlockSlot: {fileID: 6439211243732124010}
     detailPanel: {fileID: 2170836613090780418}
-  - id: 1
-    displayName: 
-    rightSideIndex: 0
-    comboCode: 
-    icon: {fileID: 21300000, guid: 8ec6424276635b846a8ec5b0371f4635, type: 3}
+    artwork:
+      normal: {fileID: 0}
+      mimic: {fileID: 0}
+  - definition: {fileID: 11400000, guid: 7361592594d64ec2a130162e350a02f5, type: 2}
     unlockSlot: {fileID: 4094923099413896456}
     detailPanel: {fileID: 49395861038673513}
-  - id: 2
-    displayName: 
-    rightSideIndex: 0
-    comboCode: 
-    icon: {fileID: 21300000, guid: 6e737c034bb4dcc8c96fa5f4777bf801, type: 3}
+    artwork:
+      normal: {fileID: 0}
+      mimic: {fileID: 0}
+  - definition: {fileID: 11400000, guid: fb0862498a58418db6138f0f6fd109fc, type: 2}
     unlockSlot: {fileID: 6352836913805220657}
     detailPanel: {fileID: 7395064745551082331}
-  - id: 3
-    displayName: 
-    rightSideIndex: 0
-    comboCode: 
-    icon: {fileID: 21300000, guid: 7f80701a68cf25b2980b4d66282de19a, type: 3}
+    artwork:
+      normal: {fileID: 0}
+      mimic: {fileID: 0}
+  - definition: {fileID: 11400000, guid: 1b1b6e2d7803466aa2ba6cc42860d25c, type: 2}
     unlockSlot: {fileID: 285077092455269621}
     detailPanel: {fileID: 8806604739613649810}
-  - id: 4
-    displayName: 
-    rightSideIndex: 0
-    comboCode: 
-    icon: {fileID: 21300000, guid: 816a4dd434a428a46b06645414a9fc73, type: 3}
+    artwork:
+      normal: {fileID: 0}
+      mimic: {fileID: 0}
+  - definition: {fileID: 11400000, guid: 0538508808624112bcdf4c8a4d5d3fb1, type: 2}
     unlockSlot: {fileID: 2911181277599855541}
     detailPanel: {fileID: 346487091662318375}
-  mimicTargetDarkIcons:
-  - {fileID: 21300000, guid: 2be8d04cd51cb314fb218f8f2aef2d1c, type: 3}
-  - {fileID: 21300000, guid: d3d9a64998e295c42bc4a411f3aed17b, type: 3}
-  - {fileID: 21300000, guid: b6b080c832a99bf4b935d54e2d6706ea, type: 3}
-  - {fileID: 21300000, guid: c028d08bca5bad54588832daeab48676, type: 3}
+    artwork:
+      normal: {fileID: 0}
+      mimic: {fileID: 0}
   mimicSuccessSfx: {fileID: 8300000, guid: 513801042f4f7d54aaaa7fef1c56d26c, type: 3}
   mimicExitSfx: {fileID: 8300000, guid: 8e0c242d07639b24bb5e124367d2f38a, type: 3}
   mimicSfxVolume: 1
@@ -21289,10 +21279,6 @@ MonoBehaviour:
   removePreviousLinkedSkills: 1
   allowPrefixFallback: 1
   boltPanel: {fileID: 0}
-  firstSkillBoltCost: 1
-  secondSkillBoltCost: 1
-  thirdSkillBoltCost: 2
-  fourthSkillBoltCost: 3
 --- !u!82 &7038460784475958489
 AudioSource:
   m_ObjectHideFlags: 0

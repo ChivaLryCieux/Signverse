@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c160acac5029ff9630e47a57d5e698f8, type: 3}
+  m_Name: AbilitySet
+  m_EditorClassIdentifier: 
+  Dash: {fileID: 11400000, guid: e91bd1a2dd44826577eb5318b73bf064, type: 2}
+  UltraDash: {fileID: 11400000, guid: 3778dd1cafbf43202b5a82c573e0c969, type: 2}
+  Flight: {fileID: 11400000, guid: 80e782271818e6f7c7e9425fd4405dab, type: 2}
+  Charge: {fileID: 11400000, guid: 83ab01577268d49e881d8a1edeab9c47, type: 2}
+  ClimbDown: {fileID: 11400000, guid: 0f4e61d91aa40d34caf24cb20daa3dfa, type: 2}
+  ClimbIdle: {fileID: 11400000, guid: e1f536ebec7bf4570500652baaca5978, type: 2}
+  ClimbUp: {fileID: 11400000, guid: 35531b0ad6ca9beedeed9c3037448c12, type: 2}
+  Vault: {fileID: 11400000, guid: b4840e8fc094ce664b3460867530a0a5, type: 2}
+  EnterBottom: {fileID: 11400000, guid: 9add6f2a3bb64446924eb98d6576d916, type: 2}
+  EnterTop: {fileID: 11400000, guid: 226af7acb2c54d819428464340428a55, type: 2}
+  ExitBottom: {fileID: 11400000, guid: 23fd849c802145eaa878d60de5a9eb31, type: 2}
+  ExitTop: {fileID: 11400000, guid: 3ed8567057c94e659cf9ae054006a74d, type: 2}
+  ChargeMask: {fileID: 31900000, guid: 5b4931961b3413f438b5cd1f9ae88f9c, type: 2}

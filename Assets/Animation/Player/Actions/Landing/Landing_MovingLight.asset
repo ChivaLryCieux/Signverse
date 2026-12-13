@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab4d67887c6a6b46a0e09c91c4ba7b5, type: 3}
+  m_Name: Landing_MovingLight
+  m_EditorClassIdentifier: 
+  _Transition:
+    rid: 900001
+  UseAfterState: 0
+  AfterStateNormalizedTime: 0.19565217
+  BlockedNextActions: []
+  DefaultNextAction: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: 900001
+      type: {class: PK_MovingLandingClipTransition, ns: , asm: Assembly-CSharp}
+      data:
+        _FadeDuration: 0.1
+        _Events:
+          _NormalizedTimes:
+          - 0.4347826
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 7400000, guid: 6319ae1384bc46bba4a697719e6cba59, type: 2}
+        _Speed: 1
+        _NormalizedStartTime: 0
+        Posture: 2
+        ApplyRootMotion: 0
+        AllowEnter: 1
+        ReturnToIdleOnEnd: 0
+        UseReleaseAS: 1
+        ReleaseAS: 0.19565217
+        UseTurnAS: 1
+        TurnAS: 0.19565217

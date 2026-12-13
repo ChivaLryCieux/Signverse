@@ -9,6 +9,8 @@ namespace Skills
     {
         public string skillID;
         public string skillName;
+        public virtual float GroundMoveSpeed => 0f;
+        public virtual void OnUnequipped(PlayerCC owner) { }
         public SkillType type;
 
         // ===== 物理控制 =====

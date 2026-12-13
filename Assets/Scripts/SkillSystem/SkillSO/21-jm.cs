@@ -38,6 +38,8 @@ namespace Skills
 
             if (isCharging)
             {
+                if (posture != PlayerCC.Posture.Grounded) { isCharging = false; return; }
+                if (controller.IsJumpPressed()) controller.ShowCharge();
                 UpdateCharge(controller);
                 return;
             }
@@ -82,8 +84,7 @@ namespace Skills
                 moveDirection = Vector3.right;
             }
 
-            float verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * controller.gravity);
-            controller.SetVerticalVelocity(verticalVelocity);
+            if (!controller.TryJump(jumpHeight, ownHorizontal: true)) return;
             airForwardSpeed = Mathf.Lerp(minJumpDistance, maxJumpDistance, power);
         }
 

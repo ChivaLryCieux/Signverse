@@ -61,13 +61,13 @@ public class ElectricFloor : MonoBehaviour
             SetElectrified(false);
 
             yield return new WaitForSeconds(cooldownTime);
-            audioSource.Stop();
+            if (audioSource != null) audioSource.Stop();
 
             // 通电阶段
             SetElectrified(true);
 
             yield return new WaitForSeconds(electrifiedTime);
-            audioSource.Stop();
+            if (audioSource != null) audioSource.Stop();
         }
     }
 
@@ -110,13 +110,7 @@ public class ElectricFloor : MonoBehaviour
         // ============================
 
         // 音效反馈
-        if (isElectrified)
-        {
-            audioSource.PlayOneShot(electrifiedSFX);
-        }
-        else
-        {
-            audioSource.PlayOneShot(chargeElectricitySFX);
-        }
+        AudioClip clip = isElectrified ? electrifiedSFX : chargeElectricitySFX;
+        if (audioSource != null && clip != null) audioSource.PlayOneShot(clip);
     }
 }

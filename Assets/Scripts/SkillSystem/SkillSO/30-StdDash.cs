@@ -27,6 +27,11 @@ namespace Skills
 
         protected virtual float DashDistance => dashDistance;
 
+        public override void OnUnequipped(PlayerCC owner)
+        {
+            if (isDashing) StopDash(owner);
+        }
+
         public override void OnActivate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
         {
             if (posture == PlayerCC.Posture.Climbing)
@@ -108,6 +113,7 @@ namespace Skills
             dashDirection = normalizedDirection;
             dashCurveArea = Mathf.Max(0.01f, CalculateCurveArea(dashPostureCurve, dashCurveSamples));
             cooldownTimer = cooldown;
+            controller.SignalDash(false);
             controller.SetDashPosture(EvaluateDashPosture(0f));
             controller.SetUltraDashActive(false);
             OnDashStarted(controller, actualDuration);
@@ -127,6 +133,7 @@ namespace Skills
 
             float normalizedTime = Mathf.Clamp01(dashElapsed / actualDuration);
             float posture = EvaluateDashPosture(normalizedTime);
+            controller.SignalDash(false);
             controller.SetDashPosture(posture);
 
             Vector3 dashDelta = dashDirection * (DashDistance * posture / (dashCurveArea * actualDuration)) * step;

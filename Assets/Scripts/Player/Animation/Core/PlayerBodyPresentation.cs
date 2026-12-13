@@ -1,0 +1,144 @@
+using Animancer;
+using UnityEngine;
+
+// Actual skill execution requests presentation. Equipment or a held key alone cannot launch effects.
+public sealed class PlayerBodyPresentation : MonoBehaviour
+{
+    public PlayerAbilityAnimationSet actions;
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip jumpSFX, jumpHoldSFX, jumpBoostSFX, dashSFX, ultraDashSFX, ultraMoveClip;
+    [SerializeField] private ParticleSystem jumpBoostVFX;
+    [SerializeField, Min(0.01f)] private float maxChargeAnimTime = 0.5f;
+    [SerializeField, Min(0.01f)] private float chargeReleaseReturnTime = 0.08f;
+    [SerializeField, Min(0f)] private float longPressThreshold = 0.15f;
+    private int dashFrame = -1, chargeFrame = -1, flightFrame = -1;
+    private bool ultraDash, dashPlaying, flightPlaying, chargeSound, vaultRoot, vaultGravity, finishedVault;
+    private float chargeTime, previousHandProgress;
+    private Transform handTarget;
+    private AnimancerLayer chargeLayer;
+    private PlayerCC owner;
+    public bool Vaulting { get; private set; }
+    public bool UseVaultRoot => vaultRoot;
+    public bool SuppressVaultGravity => vaultGravity;
+
+    public void RequestDash(bool ultra) { dashFrame = Time.frameCount; ultraDash = ultra; }
+    public void RequestFlight() => flightFrame = Time.frameCount;
+    public void RequestCharge() => chargeFrame = Time.frameCount;
+    public void SetHandTarget(Transform target) => handTarget = target;
+
+    private void Awake() => owner = GetComponent<PlayerCC>();
+    private void Play(AudioClip clip) { if (clip != null && audioSource != null) audioSource.PlayOneShot(clip); }
+
+    public void OnJump(bool boosted)
+    {
+        Play(jumpSFX);
+        if (!boosted) return;
+        Play(jumpBoostSFX);
+        if (jumpBoostVFX != null) jumpBoostVFX.Play();
+    }
+
+    public PK_ClipTransitionSO Resolve(PK_PlayerControllerBrain brain, PlayerCC player)
+    {
+        UpdateCharge(brain);
+        bool dash = dashFrame == Time.frameCount;
+        bool flight = flightFrame == Time.frameCount;
+        if (dash && !dashPlaying) Play(ultraDash ? ultraDashSFX : dashSFX);
+        if (flight && !flightPlaying) Play(ultraMoveClip);
+        dashPlaying = dash;
+        flightPlaying = flight;
+
+        if (player.ConsumeClimbExitUpAnimationRequest() && !Vaulting)
+        {
+            Vaulting = true;
+            finishedVault = false;
+            previousHandProgress = 0f;
+        }
+        if (Vaulting)
+        {
+            if (vaultGravity) player.RequestGravitySuppressed();
+            var current = brain.StateMachine.CurrentAnimation;
+            if (brain.StateMachine.CurrentAction == actions.Vault && current != null &&
+                current.NormalizedTime >= current.NormalizedEndTime)
+            {
+                OnClimbExitUpFinished();
+                Vaulting = vaultRoot = vaultGravity = false;
+                handTarget = null;
+            }
+            else return actions.Vault;
+        }
+        bool enterDown = player.ConsumeClimbExitDownAnimationRequest();
+        if (enterDown || player.isClimbing)
+            return enterDown || player.ClimbInput < -0.1f ? actions.ClimbDown :
+                player.ClimbInput > 0.1f ? actions.ClimbUp : actions.ClimbIdle;
+        if (dash) return ultraDash ? actions.UltraDash : actions.Dash;
+        if (flight && (!player.isGrounded || brain.MoveInput == 0 || brain.MoveInput == (int)brain.Facing))
+            return actions.Flight;
+        return null;
+    }
+
+    private void UpdateCharge(PK_PlayerControllerBrain brain)
+    {
+        bool charging = chargeFrame == Time.frameCount;
+        bool started = charging && chargeTime <= 0f;
+        chargeTime = charging ? chargeTime + Time.deltaTime : 0f;
+        if (!charging) chargeSound = false;
+        if (chargeTime >= longPressThreshold && charging && !chargeSound)
+        {
+            chargeSound = true;
+            Play(jumpHoldSFX);
+        }
+        if (!charging && chargeLayer == null) return;
+        if (chargeLayer == null)
+        {
+            chargeLayer = brain.Animancer.Layers[1];
+            chargeLayer.SetMask(actions.ChargeMask);
+            chargeLayer.Weight = 0f;
+        }
+        if (started)
+        {
+            float weight = chargeLayer.Weight;
+            chargeLayer.Play(actions.Charge).NormalizedTime = 0f;
+            chargeLayer.Weight = weight;
+        }
+        float target = charging ? Mathf.Clamp01(chargeTime / maxChargeAnimTime) : 0f;
+        chargeLayer.Weight = Mathf.MoveTowards(chargeLayer.Weight, target,
+            Time.deltaTime / (charging ? maxChargeAnimTime : chargeReleaseReturnTime));
+    }
+
+    // Existing vault clip's events. Root motion is always extracted by the relay.
+    public void ApplyRootMotion() { if (Vaulting) vaultRoot = true; }
+    public void LockRootMotion() => vaultRoot = false;
+    public void DisablePlayerGravity() { if (Vaulting) vaultGravity = true; }
+    public void RestorePlayerGravity() => vaultGravity = false;
+    public void OnClimbExitUpFinished()
+    {
+        if (!Vaulting || finishedVault) return;
+        finishedVault = true;
+        owner.CompleteClimbExitUpAnimation();
+        owner.EnableInput();
+    }
+
+    public void AlignHand(PK_PlayerControllerBrain brain, ref Vector3 delta)
+    {
+        if (handTarget == null || brain.StateMachine.CurrentAnimation == null || !brain.Animancer.Animator.isHuman) return;
+        float progress = Mathf.Clamp01(brain.StateMachine.CurrentAnimation.NormalizedTime / 0.3f);
+        if (progress <= previousHandProgress) return;
+        Transform hand = brain.Animancer.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
+        if (hand == null) return;
+        float fraction = (progress - previousHandProgress) / (1f - previousHandProgress);
+        Vector3 error = handTarget.position - (hand.position + delta);
+        delta += new Vector3(error.x, error.y, 0f) * fraction;
+        previousHandProgress = progress;
+    }
+
+    public void Cancel(PlayerCC player)
+    {
+        if (Vaulting && player != null) { player.FinishClimbExitUpAnimationLock(); player.EnableInput(); }
+        Vaulting = vaultRoot = vaultGravity = dashPlaying = flightPlaying = chargeSound = false;
+        dashFrame = chargeFrame = flightFrame = -1;
+        chargeTime = 0f;
+        handTarget = null;
+        if (chargeLayer != null) chargeLayer.Weight = 0f;
+        chargeLayer = null;
+    }
+}

@@ -160,6 +160,8 @@ public class ClimbTransitionTrigger : MonoBehaviour
 
     private bool CanUseClimbTransition(PlayerCC controller)
     {
+        if (controller != null && controller.AnimationBrain != null && TryGetComponent<LadderController>(out _))
+            return false;
         if (controller == null)
         {
             return false;

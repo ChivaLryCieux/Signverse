@@ -11,8 +11,10 @@ namespace Skills
         // ===== 物理控制 =====
         [Header("替身设置")]
         public string standChildName = "Stand";
+        [Tooltip("当前玩家没有预置 Stand 时使用的替身外观。")]
+        public GameObject standModel;
         [Min(0.01f)] public float duration = 10f;
-        public string[] autoEquippedSkillIDs = { "10-xx", "20-xx" };
+        public string[] autoEquippedSkillIDs = { "10-StdMove", "20-StdJump" };
 
         private Transform standTransform;
         private CharacterController standController;
@@ -84,13 +86,18 @@ namespace Skills
 
             for (int i = 0; i < controller.equippedSkills.Count; i++)
             {
-                if (controller.equippedSkills[i] == this)
+                if (controller.equippedSkills[i] != null && controller.equippedSkills[i].skillID == skillID)
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        public override void OnUnequipped(PlayerCC owner)
+        {
+            if (isControllingStand) StopStandControl(owner.gameObject, owner, false);
         }
 
         private void StartStandControl(GameObject user, PlayerCC controller)
@@ -135,6 +142,13 @@ namespace Skills
             if (standTransform == null)
             {
                 standTransform = FindChildRecursive(user.transform, standChildName);
+                if (standTransform == null && standModel != null)
+                {
+                    var visual = Instantiate(standModel, user.transform);
+                    visual.name = standChildName;
+                    standTransform = visual.transform;
+                    standTransform.localScale = Vector3.one;
+                }
             }
 
             if (standTransform == null)

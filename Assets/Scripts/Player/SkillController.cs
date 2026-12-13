@@ -25,6 +25,21 @@ public class SkillController : MonoBehaviour
     [SerializeField] private float skillLoadoutSurfaceCheckDistance = 0.25f;
 
     private readonly List<SkillBase> skillUpdateBuffer = new List<SkillBase>();
+    // Slots and saves retain the canonical assets. Each equipped actor owns the mutable skill timers.
+    private readonly Dictionary<SkillBase, SkillBase> runtimeSkills = new Dictionary<SkillBase, SkillBase>();
+    private readonly List<SkillBase> removedSkills = new List<SkillBase>();
+    public float GroundMoveSpeed()
+    {
+        float speed = 0f;
+        var skills = GetActiveSkillsForUpdate();
+        for (int i = 0; i < skills.Count; i++)
+        {
+            var skill = skills[i];
+            if (skill != null) speed = Mathf.Max(speed, skill.GroundMoveSpeed);
+        }
+        return speed;
+    }
+
     private readonly HashSet<SkillBase> skillUpdateSet = new HashSet<SkillBase>();
     private readonly RaycastHit[] skillLoadoutSurfaceHitBuffer = new RaycastHit[SurfaceHitBufferSize];
     private bool hasExplicitEquippedSkills;
@@ -264,6 +279,16 @@ public class SkillController : MonoBehaviour
             }
         }
 
+        removedSkills.Clear();
+        foreach (var asset in runtimeSkills.Keys)
+            if (!skillUpdateSet.Contains(asset)) removedSkills.Add(asset);
+        foreach (var asset in removedSkills)
+        {
+            runtimeSkills[asset].OnUnequipped(owner);
+            Destroy(runtimeSkills[asset]);
+            runtimeSkills.Remove(asset);
+        }
+
         for (int i = 0; i < skillUpdateBuffer.Count; i++)
         {
             SkillBase skill = skillUpdateBuffer[i];
@@ -272,8 +297,30 @@ public class SkillController : MonoBehaviour
                 continue;
             }
 
-            skill.OnUpdate(user, owner, posture);
+            if (!runtimeSkills.TryGetValue(skill, out var runtime))
+            {
+                runtime = Instantiate(skill);
+                runtime.hideFlags = HideFlags.DontSave;
+                runtimeSkills.Add(skill, runtime);
+            }
+            runtime.OnUpdate(user, owner, posture);
         }
+    }
+
+    public void ClearRuntime(PlayerCC owner)
+    {
+        foreach (var runtime in runtimeSkills.Values)
+        {
+            runtime.OnUnequipped(owner);
+            Destroy(runtime);
+        }
+        runtimeSkills.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        foreach (var runtime in runtimeSkills.Values) Destroy(runtime);
+        runtimeSkills.Clear();
     }
 
     private IList<SkillBase> GetActiveSkillsForUpdate()

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80af0d87cdb288ea1a98b71993c0ea6e, type: 3}
+  m_Name: 41-cm
+  m_EditorClassIdentifier: 
+  skillID: 41-cm
+  skillName: 
+  type: 0
+  standChildName: Stand
+  standModel: {fileID: 919132149155446097, guid: a9fd31c4611a7454481d30aa86ef49d3, type: 3}
+  duration: 10
+  autoEquippedSkillIDs:
+  - 10-StdMove
+  - 20-StdJump

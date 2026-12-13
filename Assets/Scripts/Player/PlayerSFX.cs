@@ -1,12 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
-using static PlayerCC;
 public class PlayerSFX : MonoBehaviour
 {
 
     public PlayerCC controller;
 
-    public Posture currentPosture;
     private PlayerCC.Posture lastPosture;
     [Header("落地音效冷却（秒）")]
 

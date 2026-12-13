@@ -49,6 +49,7 @@ namespace Skills
 
             if (controller.IsJumpPressed())
             {
+                controller.ShowCharge();
                 ThrustHeight = Mathf.Min(maxThrustHeight, ThrustHeight + accumulateThrustSpeed * Time.deltaTime);
                 return;
             }
@@ -78,8 +79,7 @@ namespace Skills
             isCharging = false;
 
             float launchHeight = Mathf.Clamp(ThrustHeight, 0f, maxThrustHeight);
-            float verticalVelocity = Mathf.Sqrt(launchHeight * -2f * controller.gravity);
-            controller.SetVerticalVelocity(verticalVelocity);
+            if (!controller.TryJump(launchHeight, boosted: true)) return;
             controller.DisableMoveXFor(PureThrustTime);
         }
 

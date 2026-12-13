@@ -43,6 +43,7 @@ public class TestClimb : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
+        if (GetComponentInParent<LadderController>() != null) return;
         Debug.Log("entered");
         if (other.CompareTag("Player") )
         {
@@ -57,9 +58,24 @@ public class TestClimb : MonoBehaviour
                 animator = playerCC.GetComponentInChildren<Animator>();
             }
 
+            if (playerCC != null && playerCC.AnimationBrain != null)
+            {
+                bool canClimb = playerCC.UsesEquippedSkillLoadout
+                    ? playerCC.HasEquippedSkill<Skill12MJClimb>() : playerCC.HasUnlockedSkill<Skill12MJClimb>();
+                if (!canClimb) return;
+                var trigger = GetComponent<ClimbTransitionTrigger>();
+                if (trigger != null && !trigger.TryStartExitUp(playerCC)) return;
+                if (trigger == null)
+                {
+                    if (!playerCC.isClimbing) return;
+                    playerCC.RequestClimbExitUpAnimation();
+                }
+                playerCC.GetComponent<PlayerBodyPresentation>().SetHandTarget(handsTarget);
+                return;
+            }
+
             if (playerCC != null)
             {
-                
                 playerCC.SetInputEnabled(false);
                 Vector2 moveOffset = exitUpOffset;
                 float moveDuration = exitUpDuration;
@@ -104,12 +120,13 @@ public class TestClimb : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
+            if (playerCC != null && playerCC.AnimationBrain != null) return;
             if (playerCC != null)
             {
                 playerCC.SetInputEnabled(true);
             }
 
-            if (animator != null)
+            if (animator != null && (playerCC == null || playerCC.AnimationBrain == null))
             {
                 animator.SetBool("Climb_Exit_Up" , false);
                 animator.SetBool("Climb_Exit_Down" , false);
@@ -120,6 +137,11 @@ public class TestClimb : MonoBehaviour
     public void MatchTarget()
     {
 
+        if (playerCC != null && playerCC.AnimationBrain != null)
+        {
+            playerCC.GetComponent<PlayerBodyPresentation>().SetHandTarget(handsTarget);
+            return;
+        }
         if (animator != null && handsTarget != null)
         {
             animator.MatchTarget(handsTarget.position , handsTarget.rotation , AvatarTarget.LeftHand , new MatchTargetWeightMask(Vector3.one , 0f), 0f , 0.3f);

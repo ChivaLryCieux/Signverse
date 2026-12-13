@@ -8,17 +8,17 @@ public class PlayerDeath : MonoBehaviour
 
     private const string HazardousTag = "Hazardous";
 
-    [Header("摔死检测")]
+    [Header("摔落与重生")]
+    [Tooltip("从离地到落地的高度差超过此值时摔死（米）。轻重落地动画另由 AirAndLandingSet 的触地速度阈值决定。")]
     public float deathDistance = 8.0f;
     public float respawnDelay = 3.0f;
 
-    [Header("地面检测")]
+    [Header("带电地板检测")]
     public float groundCheckDistance = 0.3f;
     public LayerMask groundLayer;
 
-    [Header("重生状态")]
-    [SerializeField] private Vector3 currentCheckpoint;
-    [SerializeField] private bool isDead;
+    private Vector3 currentCheckpoint;
+    private bool isDead;
 
     private PlayerCC controller;
     private CharacterController characterController;
@@ -48,6 +48,12 @@ public class PlayerDeath : MonoBehaviour
     }
 
     private void LateUpdate()
+    {
+        if (controller.AnimationBrain == null) ResolveMovementDeath();
+    }
+
+    // The animated body calls this after its last capsule move and before choosing a landing.
+    public void ResolveMovementDeath()
     {
         deathBlockedThisFrame = false;
 
@@ -99,6 +105,7 @@ public class PlayerDeath : MonoBehaviour
         controller.SetClimbState(false, 0f);
         controller.ClearMovementLocks();
 
+        controller.ResetAnimation(controller.GetFacing());
         airStartY = position.y;
         wasGrounded = false;
 
@@ -164,8 +171,9 @@ public class PlayerDeath : MonoBehaviour
 
     public void ResetFallDeathHeight()
     {
-        airStartY = transform.position.y;
-        wasGrounded = characterController != null && characterController.isGrounded;
+        airStartY = controller.GetControlTransform().position.y;
+        var active = controller.GetCharacterController();
+        wasGrounded = active != null && active.isGrounded;
     }
 
     public bool ConsumeDeathBlockedThisFrame()
@@ -206,7 +214,7 @@ public class PlayerDeath : MonoBehaviour
 
     private void CheckElectricFloor()
     {
-        if (!Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, groundCheckDistance, groundLayer))
+        if (!Physics.Raycast(controller.GetControlTransform().position, Vector3.down, out RaycastHit hit, groundCheckDistance, groundLayer))
         {
             return;
         }
@@ -220,19 +228,28 @@ public class PlayerDeath : MonoBehaviour
 
     private void HandleFallDeath()
     {
-        bool isGrounded = characterController != null && characterController.isGrounded;
+        var active = controller.GetCharacterController();
+        bool isGrounded = controller.AnimationBrain != null ? controller.isGrounded : active != null && active.isGrounded;
+        float currentY = controller.GetControlTransform().position.y;
+
+        // 下梯已走过的高度不计为坠落。中途失去攀爬能力时从最后一次抓稳处计距。
+        if (controller.AnimationBrain != null && controller.AnimationBrain.OnLadder)
+        {
+            airStartY = currentY;
+            wasGrounded = false;
+            return;
+        }
 
         if (wasGrounded && !isGrounded)
         {
-            airStartY = transform.position.y;
+            airStartY = currentY;
         }
 
         if (!wasGrounded && isGrounded)
         {
-            float fallHeight = airStartY - transform.position.y;
-            if (fallHeight > deathDistance)
+            float fallHeight = airStartY - currentY;
+            if (fallHeight > deathDistance && !controller.isClimbInvincible)
             {
-                if(controller.isClimbInvincible) return;
                 Die();
             }
         }
@@ -269,6 +286,7 @@ public class PlayerDeath : MonoBehaviour
         //确保结束
         transform.forward = Vector3.right;
 
+        controller.ResetAnimation(Vector3.right);
         controller.SetFacing(Vector3.right);
         controller.SetVerticalVelocity(-2f);
         controller.SetClimbState(false, 0f);

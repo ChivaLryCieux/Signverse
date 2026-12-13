@@ -31,13 +31,7 @@ namespace Skills
                 jumpsUsed = 0;
             }
 
-            jumpsUsed++;
-
-            float horizontalInput = Mathf.Abs(controller.GetMoveInput().x);
-            controller.SetJumpType(horizontalInput > runJumpInputThreshold ? 1 : 0);
-
-            float verticalVel = Mathf.Sqrt(jumpHeight * -2f * controller.gravity);
-            controller.SetVerticalVelocity(verticalVel);
+            if (controller.TryJump(jumpHeight, continuation: !isGrounded)) jumpsUsed++;
         }
 
         // 每帧重置落地状态，并监听跳跃按下事件。

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab4d67887c6a6b46a0e09c91c4ba7b5, type: 3}
+  m_Name: Jump_RunningTakeoff
+  m_EditorClassIdentifier: 
+  _Transition:
+    rid: 900001
+  UseAfterState: 1
+  AfterStateNormalizedTime: 0.258064537
+  BlockedNextActions: []
+  DefaultNextAction: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: 900001
+      type: {class: PK_AirborneClipTransition, ns: , asm: Assembly-CSharp}
+      data:
+        _FadeDuration: 0.08
+        _Events:
+          _NormalizedTimes:
+          - 0.258064537
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 7400000, guid: b1421883a2c054778614f8cd4343f545, type: 2}
+        _Speed: 1
+        _NormalizedStartTime: 0
+        Posture: 1
+        ApplyRootMotion: 0
+        AllowEnter: 1
+        ReturnToIdleOnEnd: 0
+        MatchJumpFlightTime: 1

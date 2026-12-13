@@ -21,6 +21,11 @@ namespace Skills
         protected virtual bool UsesUltraDashAnimation => true;
 
         // 满足姿态和冷却条件时开始持续冲刺。
+        public override void OnUnequipped(PlayerCC owner)
+        {
+            if (isDashing) StopDash(owner);
+        }
+
         public override void OnActivate(GameObject user, PlayerCC controller, PlayerCC.Posture posture)
         {
             if (posture == PlayerCC.Posture.Climbing)
@@ -94,6 +99,7 @@ namespace Skills
             this.dashDirection = normalizedDirection;
             controller.SetVerticalVelocity(0f);
             controller.RequestGravitySuppressed();
+            controller.SignalDash(true);
             controller.SetDashPosture(1f);
             controller.SetUltraDashActive(UsesUltraDashAnimation);
 
@@ -108,6 +114,7 @@ namespace Skills
         {
             controller.SetVerticalVelocity(0f);
             controller.RequestGravitySuppressed();
+            controller.SignalDash(true);
             controller.SetDashPosture(1f);
             controller.SetUltraDashActive(UsesUltraDashAnimation);
 

@@ -9,30 +9,34 @@ using UnityEngine.UI;
 public class PickupUIController : MonoBehaviour
 {
     [Serializable]
-    public class PickupUiEntry
+    public struct IconOverrides
     {
-        public PickupItemId id;
-        public string displayName;
-        [Tooltip("右上角技能序号。不填或小于 1 时，默认使用 Item1=1、Item2=2 的枚举顺序。")]
-        public int rightSideIndex;
-        [Tooltip("用于匹配技能名后缀，例如 m/j/d/c。可留空，留空时只按 13-/24- 这类前缀匹配。")]
-        public string comboCode;
-        public Sprite icon;
-        [Tooltip("右上角用于点击装备的槽位。")]
-        public PickupUISlotView unlockSlot;
-        [Tooltip("右键技能图标时显示的详情面板。为空时使用通用 DetailPanel。")]
-        public GameObject detailPanel;
+        [InspectorName("普通图标")] public Sprite normal;
+        [InspectorName("模仿暗色图标")] public Sprite mimic;
+    }
+
+    [Serializable]
+    public sealed class PickupUiEntry
+    {
+        [InspectorName("技能定义 SO")] public SkillIconDefinition definition;
+        [InspectorName("右栏解锁槽")] public PickupUISlotView unlockSlot;
+        [InspectorName("详情面板")] public GameObject detailPanel;
+        [InspectorName("本地美术覆盖（可选）"), Tooltip("旧版 HUD 可沿用独立图标。留空时使用技能定义 SO。")]
+        public IconOverrides artwork;
+
+        public PickupItemId id => definition.Id;
+        public Sprite icon => artwork.normal != null ? artwork.normal : definition.Icon;
+        public Sprite mimicIcon => artwork.mimic != null ? artwork.mimic : definition.MimicIcon;
+        public string comboCode => definition.ComboCode;
     }
 
     public static PickupUIController Instance { get; private set; }
 
-    [Header("5 种拾取物 UI")]
+    [Header("技能图标 · 左右栏共用")]
+    [InspectorName("技能与详情绑定"), Tooltip("每个技能绑定一次。左侧装备槽按当前装备的技能自动读取同一份图标与详情。")]
     [SerializeField] private PickupUiEntry[] entries = new PickupUiEntry[5];
 
     [Header("模仿者 UI")]
-    [Tooltip("5 号模仿者选中后，右上角 1/2/3/4 变成的黑色版本；模仿成功后 5 号也会显示对应黑色版本。数组下标 0=1，1=2，2=3，3=4。")]
-    [SerializeField] private Sprite[] mimicTargetDarkIcons = new Sprite[4];
-
     [SerializeField] private AudioClip mimicSuccessSfx;
     [SerializeField] private AudioClip mimicExitSfx;
     [SerializeField, Range(0f, 1f)] private float mimicSfxVolume = 1f;
@@ -115,10 +119,6 @@ public class PickupUIController : MonoBehaviour
 
     [Header("Bolt 点数")]
     [SerializeField] private BoltPanelController boltPanel;
-    [SerializeField] private int firstSkillBoltCost = 1;
-    [SerializeField] private int secondSkillBoltCost = 1;
-    [SerializeField] private int thirdSkillBoltCost = 2;
-    [SerializeField] private int fourthSkillBoltCost = 3;
 
     public event Action<PickupItemId> ItemUnlocked;
     public event Action<PickupItemId> ItemEquipped;
@@ -133,14 +133,12 @@ public class PickupUIController : MonoBehaviour
     private int mimicTargetRightSideIndex;
     private string mimicTargetComboCode;
     private readonly List<SkillBase> appliedLinkedSkills = new List<SkillBase>();
-    private InputAction toggleHudAction;
-    private InputAction closeDetailAction;
-    private InputAction mimicAction;
     private bool isHudVisible = true;
     private bool isDetailPanelOpen;
     private bool suppressSaveOnSync;
     private PickupItemId currentDetailItem;
     private GameObject activeDetailPanel;
+    private SkillDetailDismissLayer dismissLayer;
     private int detailPanelClosedFrame = -1;
     private float warnPanelTimer;
     private RectTransform floatingSelectedIcon;
@@ -175,11 +173,9 @@ public class PickupUIController : MonoBehaviour
         }
 
         BuildEntries();
-        InitializeHudToggleInput();
-        InitializeDetailInput();
-        InitializeMimicInput();
         ResolveHudPanels();
         ResolveDetailPanel();
+        DeactivateAllDetailPanels();
         ResolveWarnPanel();
         isHudVisible = true;
         ApplyHudVisibility();
@@ -217,8 +213,6 @@ public class PickupUIController : MonoBehaviour
         if (!string.IsNullOrEmpty(debugUnlockSkills))
         {
             UnlockSkillsByDebug(debugUnlockSkills);
-            // 解锁技能后，隐藏所有 detail panel（prefab 中默认 m_IsActive=1 会导致自动显示）
-            DeactivateAllDetailPanels();
         }
     }
 
@@ -262,66 +256,15 @@ public class PickupUIController : MonoBehaviour
         }
     }
 
-    private void OnEnable()
-    {
-        if (toggleHudAction != null)
-        {
-            toggleHudAction.Enable();
-        }
-
-        if (closeDetailAction != null)
-        {
-            closeDetailAction.Enable();
-        }
-
-        if (mimicAction != null)
-        {
-            mimicAction.Enable();
-        }
-    }
-
     private void OnDisable()
     {
-        if (toggleHudAction != null)
-        {
-            toggleHudAction.Disable();
-        }
-
-        if (closeDetailAction != null)
-        {
-            closeDetailAction.Disable();
-        }
-
-        if (mimicAction != null)
-        {
-            mimicAction.Disable();
-        }
+        HideDetailPanel();
     }
 
     private void OnDestroy()
     {
+        if (dismissLayer != null) Destroy(dismissLayer.gameObject);
         StopSelectedIconFollow();
-
-        if (toggleHudAction != null)
-        {
-            toggleHudAction.performed -= OnToggleHudPerformed;
-            toggleHudAction.Dispose();
-            toggleHudAction = null;
-        }
-
-        if (closeDetailAction != null)
-        {
-            closeDetailAction.performed -= OnCloseDetailPerformed;
-            closeDetailAction.Dispose();
-            closeDetailAction = null;
-        }
-
-        if (mimicAction != null)
-        {
-            mimicAction.performed -= OnMimicTogglePerformed;
-            mimicAction.Dispose();
-            mimicAction = null;
-        }
 
         if (Instance == this)
         {
@@ -360,6 +303,7 @@ public class PickupUIController : MonoBehaviour
 
     public void SetHudVisibility(bool visible)
     {
+        if (!visible) HideDetailPanel();
         if (isHudVisible == visible)
         {
             ApplyHudVisibility();
@@ -370,104 +314,94 @@ public class PickupUIController : MonoBehaviour
         ApplyHudVisibility();
     }
 
-    public void ShowDetailPanel(PickupItemId id)
+    internal void ClickIcon(PickupUiEntry entry, PickupUISlotView.SlotRole role)
     {
-        if (!unlockedItems.Contains(id) || !entryById.TryGetValue(id, out PickupUiEntry entry))
-        {
-            return;
-        }
-
         if (isDetailPanelOpen)
         {
             HideDetailPanel();
+            return;
+        }
+        if (detailPanelClosedFrame == Time.frameCount || !unlockedItems.Contains(entry.id)) return;
+        if (selectingMimicTarget)
+        {
+            if (role == PickupUISlotView.SlotRole.Unlock) CompleteMimicTargetSelection(entry);
+            return;
+        }
+        // 模仿只影响图标与组合，详情始终使用标志本身的身份。
+        ShowDetailPanel(entry.id);
+    }
+
+    public void ShowDetailPanel(PickupItemId id)
+    {
+        if (!isHudVisible || isDetailPanelOpen || selectingMimicTarget || dragSource != DragSource.None ||
+            detailPanelClosedFrame == Time.frameCount || !unlockedItems.Contains(id) ||
+            !entryById.TryGetValue(id, out var entry)) return;
+
+        var panel = entry.detailPanel != null ? entry.detailPanel : detailPanel;
+        if (panel == null)
+        {
+            Debug.LogWarning($"技能 {id} 没有可用的详情面板。", this);
+            return;
         }
 
+        if (dismissLayer == null)
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = panel.GetComponentInParent<Canvas>(true);
+            if (canvas == null)
+            {
+                Debug.LogWarning("技能详情需要挂在 HUD Canvas 下。", this);
+                return;
+            }
+            dismissLayer = SkillDetailDismissLayer.Create(this, canvas);
+        }
+
+        // 快速重开时终止上一面板的退出动画，避免两个面板叠在一起。
+        if (activeDetailPanel != null) activeDetailPanel.SetActive(false);
+        activeDetailPanel = panel;
         currentDetailItem = id;
         isDetailPanelOpen = true;
-        ResolveDetailPanel();
-
-        activeDetailPanel = entry.detailPanel != null ? entry.detailPanel : detailPanel;
-
-        // 确保 GameObject 是激活的（可能在启动时被 DeactivateAllDetailPanels 隐藏）
-        activeDetailPanel.SetActive(true);
-
-        Animator animator = activeDetailPanel.GetComponent<Animator>();
-
-        if (animator != null)
+        panel.SetActive(true);
+        if (panel.TryGetComponent<Animator>(out var animator) && animator.runtimeAnimatorController != null)
         {
+            animator.ResetTrigger("Out");
             animator.SetTrigger("Play");
         }
 
+        dismissLayer.transform.SetAsLastSibling();
+        dismissLayer.gameObject.SetActive(true);
     }
 
     public void HideDetailPanel()
     {
-        bool wasOpen = isDetailPanelOpen;
+        if (!isDetailPanelOpen) return;
         isDetailPanelOpen = false;
-
-        if (wasOpen)
-        {
-            detailPanelClosedFrame = Time.frameCount;
-        }
-
-        ResolveDetailPanel();
-
-        // 优先使用 activeDetailPanel（ShowDetailPanel 打开的那个），回退到全局 detailPanel
-        Animator animator = null;
-
-        if (activeDetailPanel != null)
-        {
-            animator = activeDetailPanel.GetComponent<Animator>();
-        }
-
-        if (animator == null && detailPanel != null)
-        {
-            animator = detailPanel.GetComponent<Animator>();
-        }
-
-        if (animator != null)
+        detailPanelClosedFrame = Time.frameCount;
+        if (dismissLayer != null) dismissLayer.gameObject.SetActive(false);
+        if (activeDetailPanel == null) return;
+        if (activeDetailPanel.activeInHierarchy && activeDetailPanel.TryGetComponent<Animator>(out var animator) &&
+            animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
         {
             animator.SetTrigger("Out");
         }
         else
         {
-            Debug.LogWarning("没有找到 DetailPanel Animator");
+            activeDetailPanel.SetActive(false);
         }
-
-        activeDetailPanel = null;
     }
 
     private void Update()
     {
-        UpdateDrag();
+        HandleHudShortcuts();
         TickDragReturn();
         TickWarnPanel();
         TickForbidSymbols();
     }
 
-    /// <summary>
-    /// 模仿目标选择状态下，左键点击某个解锁槽：直接确认目标。
-    /// 返回 true 表示已经处理（无论成功还是失败），调用方应停止后续逻辑。
-    /// </summary>
-    public bool TryCompleteMimicTargetSelection(PickupItemId id)
+    private void LateUpdate()
     {
-        if (!selectingMimicTarget)
-        {
-            return false;
-        }
-
-        if (!entryById.TryGetValue(id, out PickupUiEntry entry) || entry == null)
-        {
-            return false;
-        }
-
-        if (IsMimicIndex(GetRightSideIndex(entry)))
-        {
-            return false;
-        }
-
-        CompleteMimicTargetSelection(entry);
-        return true;
+        // 等 EventSystem 先派发 OnEndDrag，再处理窗口外松手的回弹兜底。
+        UpdateDrag();
     }
 
     public void UnequipAt(int equippedIndex)
@@ -545,15 +479,14 @@ public class PickupUIController : MonoBehaviour
         for (int i = 0; i < entries.Length; i++)
         {
             PickupUiEntry entry = entries[i];
-            if (entry == null)
+            if (entry == null || entry.definition == null)
             {
+                Debug.LogWarning($"技能绑定 {i + 1} 缺少定义 SO，已跳过。", this);
                 continue;
             }
 
-            if (!entryById.ContainsKey(entry.id))
-            {
-                entryById.Add(entry.id, entry);
-            }
+            if (!entryById.TryAdd(entry.id, entry))
+                Debug.LogWarning($"技能 ID 重复：{entry.id}，只使用第一份绑定。", this);
         }
     }
 
@@ -585,62 +518,24 @@ public class PickupUIController : MonoBehaviour
         }
     }
 
-    private void InitializeHudToggleInput()
+    private void HandleHudShortcuts()
     {
-        if (toggleHudAction != null)
-        {
-            return;
-        }
+        var keyboard = Keyboard.current;
+        if (keyboard == null) return;
 
-        toggleHudAction = new InputAction("ToggleSkillHud", InputActionType.Button, "<Keyboard>/tab");
-        toggleHudAction.performed += OnToggleHudPerformed;
-    }
-
-    private void InitializeDetailInput()
-    {
-        if (closeDetailAction != null)
-        {
-            return;
-        }
-
-        closeDetailAction = new InputAction("CloseSkillDetail", InputActionType.Button, "<Keyboard>/escape");
-        closeDetailAction.performed += OnCloseDetailPerformed;
-    }
-
-    private void InitializeMimicInput()
-    {
-        if (mimicAction != null)
-        {
-            return;
-        }
-
-        mimicAction = new InputAction("ToggleMimicTarget", InputActionType.Button, "<Keyboard>/m");
-        mimicAction.performed += OnMimicTogglePerformed;
-    }
-
-    private void OnToggleHudPerformed(InputAction.CallbackContext context)
-    {
-        if (context.performed)
-        {
-            ToggleHudVisibility();
-        }
-    }
-
-    private void OnCloseDetailPerformed(InputAction.CallbackContext context)
-    {
-        if (context.performed && isDetailPanelOpen)
+        // 与暂停菜单共用按下帧。无论两个 Update 的先后顺序，Esc 都只关闭最上层详情。
+        if (keyboard.escapeKey.wasPressedThisFrame && isDetailPanelOpen)
         {
             HideDetailPanel();
-        }
-    }
-
-    private void OnMimicTogglePerformed(InputAction.CallbackContext context)
-    {
-        if (!context.performed)
-        {
             return;
         }
 
+        if (keyboard.tabKey.wasPressedThisFrame) ToggleHudVisibility();
+        if (keyboard.mKey.wasPressedThisFrame) ToggleMimicTarget();
+    }
+
+    private void ToggleMimicTarget()
+    {
         if (!TryGetMimicItemId(out PickupItemId mimicId) || !unlockedItems.Contains(mimicId))
         {
             return;
@@ -742,14 +637,6 @@ public class PickupUIController : MonoBehaviour
     }
 
     private static void SetHudPanelActive(GameObject panel, bool active)
-    {
-        if (panel != null && panel.activeSelf != active)
-        {
-            panel.SetActive(active);
-        }
-    }
-
-    private static void SetDetailPanelActive(GameObject panel, bool active)
     {
         if (panel != null && panel.activeSelf != active)
         {
@@ -905,7 +792,7 @@ public class PickupUIController : MonoBehaviour
                 continue;
             }
 
-            entry.unlockSlot.InitializeUnlockSlot(this, entry.id, entry.icon);
+            entry.unlockSlot.InitializeUnlockSlot(this, entry, entry.icon);
         }
 
         if (equippedSlots == null)
@@ -942,7 +829,7 @@ public class PickupUIController : MonoBehaviour
             entry.unlockSlot.gameObject.SetActive(visible);
             if (visible)
             {
-                entry.unlockSlot.InitializeUnlockSlot(this, entry.id, GetUnlockIcon(entry));
+                entry.unlockSlot.InitializeUnlockSlot(this, entry, GetUnlockIcon(entry));
                 bool selected = selectingMimicTarget && IsMimicIndex(GetRightSideIndex(entry));
                 entry.unlockSlot.SetSelected(selected);
             }
@@ -982,7 +869,7 @@ public class PickupUIController : MonoBehaviour
             PickupItemId itemId = equippedSlotItems[i];
             if (entryById.TryGetValue(itemId, out PickupUiEntry entry))
             {
-                slot.SetItem(itemId, GetEquippedIcon(i, entry));
+                slot.SetItem(entry, GetEquippedIcon(i, entry));
             }
             else
             {
@@ -1586,7 +1473,7 @@ public class PickupUIController : MonoBehaviour
             return 0;
         }
 
-        return entry.rightSideIndex > 0 ? entry.rightSideIndex : ((int)entry.id + 1);
+        return (int)entry.id + 1;
     }
 
     private void PreviewBoltCost(PickupUiEntry entry)
@@ -1635,20 +1522,9 @@ public class PickupUIController : MonoBehaviour
 
     private int GetBoltCost(PickupUiEntry entry)
     {
-        int rightSideIndex = GetEffectiveRightSideIndex(entry);
-        switch (rightSideIndex)
-        {
-            case 1:
-                return Mathf.Max(0, firstSkillBoltCost);
-            case 2:
-                return Mathf.Max(0, secondSkillBoltCost);
-            case 3:
-                return Mathf.Max(0, thirdSkillBoltCost);
-            case 4:
-                return Mathf.Max(0, fourthSkillBoltCost);
-            default:
-                return 0;
-        }
+        int index = GetEffectiveRightSideIndex(entry);
+        return entryById.TryGetValue((PickupItemId)(index - 1), out var effective)
+            ? effective.definition.BoltCost : 0;
     }
 
     private void StopSelectedIconFollow()
@@ -1738,12 +1614,6 @@ public class PickupUIController : MonoBehaviour
         return false;
     }
 
-    private static bool IsPointerDown()
-    {
-        return (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-            || (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame);
-    }
-
     private static bool IsPointerReleased()
     {
         return (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame)
@@ -1782,6 +1652,7 @@ public class PickupUIController : MonoBehaviour
 
     public bool BeginDragFromUnlockSlot(PickupItemId id, Vector3 sourceScreenPosition)
     {
+        if (isDetailPanelOpen || detailPanelClosedFrame == Time.frameCount) return false;
         if (!unlockedItems.Contains(id) || IsEquipped(id))
         {
             return false;
@@ -1824,6 +1695,7 @@ public class PickupUIController : MonoBehaviour
 
     public bool BeginDragFromEquippedSlot(int equippedIndex, Vector3 sourceScreenPosition)
     {
+        if (isDetailPanelOpen || detailPanelClosedFrame == Time.frameCount) return false;
         if (!IsValidEquippedIndex(equippedIndex) || !equippedSlotOccupied[equippedIndex])
         {
             return false;
@@ -1882,12 +1754,7 @@ public class PickupUIController : MonoBehaviour
         floatingSelectedIconImage = followObject.GetComponent<Image>();
 
         // 获取源槽位的图标
-        Sprite followSprite = null;
-        Image sourceImage = sourceSlot.GetComponent<Image>();
-        if (sourceImage != null && sourceImage.sprite != null)
-        {
-            followSprite = sourceImage.sprite;
-        }
+        Sprite followSprite = sourceSlot.DisplayedIcon;
 
         if (followSprite == null)
         {
@@ -2397,6 +2264,7 @@ public class PickupUIController : MonoBehaviour
 
     private void BeginMimicTargetSelection()
     {
+        HideDetailPanel();
         if (selectingMimicTarget)
         {
             return;
@@ -2560,13 +2428,8 @@ public class PickupUIController : MonoBehaviour
 
     private Sprite GetMimicTargetDarkIcon(int rightSideIndex)
     {
-        int iconIndex = rightSideIndex - 1;
-        if (mimicTargetDarkIcons == null || iconIndex < 0 || iconIndex >= mimicTargetDarkIcons.Length)
-        {
-            return null;
-        }
-
-        return mimicTargetDarkIcons[iconIndex];
+        return entryById.TryGetValue((PickupItemId)(rightSideIndex - 1), out var entry)
+            ? entry.mimicIcon : null;
     }
 
     private Sprite GetMimicResultIcon(int rightSideIndex)

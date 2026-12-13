@@ -25,14 +25,12 @@ public class PlayerCC : MonoBehaviour
 {
     // ===== 01. 基础配置、引用与运行时缓存 =====
 
-    public bool isClimbInvincible = false;
+    [NonSerialized] public bool isClimbInvincible;
     private const float MinClimbExitUpInputLockDuration = 3f;
     public AudioSource audioSource;
     public AudioClip deathSFX;
-    
-    
-    [Header("临时任务道具")]
     public bool hasDoorPickup;
+
     public enum Posture
     {
         Grounded,
@@ -46,8 +44,8 @@ public class PlayerCC : MonoBehaviour
         remove => EnsureSkillController().SkillUnlocked -= value;
     }
 
-    [Header("核心引用")]
-    public CharacterController cc;
+    private CharacterController cachedController;
+    public CharacterController cc => cachedController != null ? cachedController : cachedController = GetComponent<CharacterController>();
     private PlayerControls controls; 
     private PlayerControls.PlayerActions playerActions;
     private PlayerDeath playerDeath;
@@ -61,21 +59,20 @@ public class PlayerCC : MonoBehaviour
     private readonly List<Collider> disabledCollidersForDeath = new List<Collider>();
     private bool deathPresentationActive;
 
-    [Header("动画引用")]
-    [SerializeField] private Animator animator;
-
-    [Header("死亡表现")]
     [SerializeField] private Transform deathSign;
     [SerializeField] private string deathSignName = "DeathSign";
     [SerializeField] private bool hideDeathSignOnAwake = true;
 
-    [Header("物理参数")]
+    [Tooltip("单位 m/s²，必须为负数。越负，上升和下落都越快。起跳速度会按技能的目标高度重新计算。")]
     public float gravity = -25f;
-    [Tooltip("下落时的额外重力倍率，用于让 VerticalVelocity 更快进入下落段。")]
+    [Tooltip("仅在竖直速度小于 0 时生效。倍率越大下落越快，也越容易触发重落地。")]
     public float fallMultiplier = 1.6f;
+    [SerializeField, Min(0), Tooltip("从成功地面起跳开始计时，包含腾空时间。0 表示无额外冷却。空中续跳独立。")]
+    private float groundJumpCooldown;
     [SerializeField] private float turnInputThreshold = 0.1f;
 
     [SerializeField] private float ceilingHitFallVelocity = -0.5f;
+    [SerializeField] private PlayerObstacleProbe obstacleProbe = new PlayerObstacleProbe();
 
     private float verticalVelocity;
     private Vector3 facingDirection = Vector3.right;
@@ -87,17 +84,52 @@ public class PlayerCC : MonoBehaviour
     private LayerMask climbExitGroundMask;
     private float climbExitGroundSnapDistance;
 
-    [Header("状态监控")]
-    public bool isGrounded;
-    public bool isClimbing; 
-    [SerializeField] private bool isCloaked;
-    [SerializeField]
+    [NonSerialized] public bool isGrounded;
+    [NonSerialized] public bool isClimbing;
+    private bool isCloaked;
     private Posture currentPosture;
     public Posture CurrentPosture 
     { 
         get => currentPosture; 
         private set => currentPosture = value; 
     }
+    public PK_PlayerControllerBrain AnimationBrain { get; private set; }
+    private PlayerBodyPresentation bodyPresentation;
+    private float lastGroundJump = float.NegativeInfinity;
+    public bool GroundJumpReady => Time.time - lastGroundJump >= groundJumpCooldown;
+    public bool HorizontalLocked => moveXDisableTimer > 0f || climbExitUpAnimationLock;
+    internal void RecordGroundJump() => lastGroundJump = Time.time;
+    public bool TryJump(float height, bool continuation = false, bool ownHorizontal = false, bool boosted = false)
+    {
+        if (height <= 0f || gravity >= 0f || IsDead || CurrentPosture == Posture.Climbing) return false;
+        if (AnimationBrain != null)
+        {
+            if (!AnimationBrain.TryTakeoff(height, continuation, ownHorizontal)) return false;
+            bodyPresentation.OnJump(boosted);
+        }
+        else
+        {
+            if (!continuation && (!isGrounded || !GroundJumpReady)) return false;
+            if (!continuation) RecordGroundJump();
+            SetJumpType(Mathf.Abs(GetMoveInput().x) > 0.1f ? 1 : 0);
+            SetVerticalVelocity(Mathf.Sqrt(-2f * gravity * height));
+        }
+        return true;
+    }
+
+    public void ShowCharge() => bodyPresentation?.RequestCharge();
+    public void SignalDash(bool ultra) => bodyPresentation?.RequestDash(ultra);
+    public void SignalFlight() => bodyPresentation?.RequestFlight();
+    public void ResetAnimation(Vector3 direction)
+    {
+        groundSupport = null;
+        skillController?.ClearRuntime(this);
+        SetDashPosture(0f);
+        lastGroundJump = float.NegativeInfinity;
+        facingDirection = direction;
+        AnimationBrain?.ResetPose(direction);
+    }
+
     public float VerticalVelocity => verticalVelocity;
     public int JumpType { get; private set; }
     public float DashPosture { get; private set; }
@@ -127,7 +159,6 @@ public class PlayerCC : MonoBehaviour
     [SerializeField, HideInInspector, FormerlySerializedAs("masterDatabase")]
     private SkillDatabase legacyMasterDatabase;
 
-    [Header("地面检测调试")]
     [SerializeField] private bool drawGroundedGizmo = true;
     [SerializeField] private float groundedGizmoOffsetY;
 
@@ -142,7 +173,6 @@ public class PlayerCC : MonoBehaviour
     [SerializeField, HideInInspector, FormerlySerializedAs("skillLoadoutSurfaceCheckDistance")]
     private float legacySkillLoadoutSurfaceCheckDistance = 0.25f;
 
-    [Header("攀爬翻越")]
     [SerializeField] private float climbExitUpInputLockDuration = 3f;
 
     // ===== 02. 技能脚本访问接口 =====
@@ -208,7 +238,8 @@ public class PlayerCC : MonoBehaviour
         return kb || mobile;
     }
 
-    public Vector3 GetFacing() => facingDirection;
+    public Vector3 GetFacing() => AnimationBrain != null ? Vector3.right * AnimationBrain.AimDirection : facingDirection;
+    internal void ResolveMovementDeath() => playerDeath?.ResolveMovementDeath();
     public bool IsDead => playerDeath != null && playerDeath.IsDead;
     public bool IsPosture(Posture posture) => CurrentPosture == posture;
     public void SetVerticalVelocity(float val) => verticalVelocity = val;
@@ -420,6 +451,17 @@ public class PlayerCC : MonoBehaviour
         }
     }
 
+#if UNITY_EDITOR
+    private void OnDrawGizmosSelected()
+    {
+        var active = GetCharacterController();
+        if (obstacleProbe == null || active == null || !active.gameObject.scene.IsValid()) return;
+        int direction = Application.IsPlaying(this) ? (GetFacing().x < 0f ? -1 : 1) :
+            (active.transform.forward.x < 0f ? -1 : 1);
+        obstacleProbe.DrawSelected(active, transform, direction);
+    }
+#endif
+
     private void OnDrawGizmos()
     {
         if (!drawGroundedGizmo)
@@ -427,7 +469,7 @@ public class PlayerCC : MonoBehaviour
             return;
         }
 
-        CharacterController debugCc = cc != null ? cc : GetComponent<CharacterController>();
+        CharacterController debugCc = cc;
         if (debugCc == null)
         {
             return;
@@ -457,18 +499,113 @@ public class PlayerCC : MonoBehaviour
         }
 
         facingDirection = dir;
-        GetControlTransform().forward = dir.normalized;
+        if (AnimationBrain != null) AnimationBrain.AimGroundAction(dir.x < 0f ? -1 : 1);
+        else GetControlTransform().forward = dir.normalized;
     }
 
-    public CollisionFlags MoveCharacter(Vector3 delta)
+    // 攀爬和翻越已有贴合、离梯逻辑，保持其位移路径。
+    private bool CheckObstacles => !isClimbing && !climbExitMoveActive &&
+        (AnimationBrain == null || !AnimationBrain.IsVaulting);
+
+    internal bool IsPathBlocked(int direction) => direction != 0 && CheckObstacles &&
+        obstacleProbe.FreeDistance(GetCharacterController(), transform, direction, 0f) <= 0f;
+
+    // Brain 完成本帧最后一次移动后提交接地。下一帧技能和动画沿用同一结果。
+    private CharacterController groundSupport;
+
+    internal CollisionFlags MoveLocomotion(Vector3 delta, bool followGround)
+    {
+        var body = GetCharacterController();
+        groundSupport = body;
+        float offset = obstacleProbe.GroundOffset;
+        if (!followGround || !CheckObstacles || offset <= 0f || delta.y >= 0f)
+        {
+            float startY = body.transform.position.y;
+            var contact = MoveCharacter(delta);
+            // 下落擦过陡面也可能收到 Below。只有确实站稳或脚下存在可行走面才触发落地。
+            if (CheckObstacles && delta.y < 0f && (contact & CollisionFlags.Below) != 0 &&
+                body.enabled && body.transform.position.y < startY - 0.001f &&
+                !obstacleProbe.TryGroundDistance(body, transform, 0f, 0.02f, out _, out _))
+                contact &= ~CollisionFlags.Below;
+            return contact;
+        }
+
+        // 快跑或低帧率时分段走坡，避免单帧跨度超过贴地范围。失去支撑后不再捕获远端地面。
+        int steps = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(delta.x) / Mathf.Max(0.05f, offset)), 1, 6);
+        Vector3 step = delta / steps;
+        float followDistance = obstacleProbe.GroundFollowSpeed * Time.deltaTime / steps;
+        CollisionFlags flags = CollisionFlags.None;
+        for (int i = 0; i < steps; i++)
+        {
+            Vector3 start = body.transform.position;
+            flags = (flags & ~CollisionFlags.Below) | MoveCharacter(step, followGround);
+            if (!body.enabled || IsDead) break;
+            if ((flags & CollisionFlags.Sides) != 0) step.x = 0f;
+            if ((flags & CollisionFlags.Below) != 0 || !followGround) continue;
+
+            Vector3 moved = body.transform.position - start;
+            float remaining = Mathf.Max(0f, offset + Mathf.Min(0f, moved.y));
+            if (!obstacleProbe.TryGroundDistance(body, transform, 0f, remaining, out float gap, out float grade))
+            {
+                followGround = false;
+                continue;
+            }
+
+            float down = Mathf.Max(followDistance, -grade * moved.x) + moved.y;
+            if (down > 0f && gap >= 0f)
+            {
+                flags |= body.Move(Vector3.down * Mathf.Min(down, gap + 0.002f));
+                if (!body.enabled || IsDead) break;
+            }
+            // 缓降尚未贴到表面时，实测可行走支撑仍然有效。
+            flags |= CollisionFlags.Below;
+        }
+        return flags;
+    }
+
+    public CollisionFlags MoveCharacter(Vector3 delta) => MoveCharacter(delta, false);
+
+    private CollisionFlags MoveCharacter(Vector3 delta, bool followGround)
     {
         CharacterController activeController = GetCharacterController();
-        if (activeController == null)
+        if (activeController == null || !activeController.enabled)
         {
             return CollisionFlags.None;
         }
 
-        CollisionFlags moveFlags = activeController.Move(delta);
+        // 输入可已反向或松开，惯性、根运动和冲刺仍须按本次实际位移方向检测。
+        bool stopped = false;
+        if (delta.x != 0f && CheckObstacles)
+        {
+            int direction = delta.x > 0f ? 1 : -1;
+            float travel = Mathf.Abs(delta.x);
+            float available = obstacleProbe.FreeDistance(activeController, transform, direction, travel);
+            if (available <= travel)
+            {
+                delta.x = direction * available;
+                stopped = true;
+            }
+        }
+        float beforeX = activeController.transform.position.x;
+        float requestedX = delta.x;
+        CollisionFlags liftFlags = CollisionFlags.None;
+        // 预先沿可行走坡面抬脚，避免临界坡度的浮点误差被 CC 当成侧撞。上方仍受胶囊碰撞限制。
+        if (followGround && !stopped && delta.x != 0f &&
+            obstacleProbe.TryGroundDistance(activeController, transform, delta.x, 0f, out float gap, out float grade) &&
+            grade * delta.x > 0f && gap < -0.001f && -gap <= obstacleProbe.GroundOffset + 0.001f)
+        {
+            liftFlags = activeController.Move(Vector3.up * (-gap + 0.002f));
+            if (!activeController.enabled || IsDead) return CollisionFlags.None;
+            // 上坡把水平推进和向下压地分开，避免一次斜向 Move 在坡度上限被当成撞墙。
+            liftFlags |= activeController.Move(Vector3.right * delta.x);
+            if (!activeController.enabled || IsDead) return CollisionFlags.None;
+            delta.x = 0f;
+        }
+        CollisionFlags moveFlags = activeController.Move(delta) | (liftFlags & ~CollisionFlags.Below);
+        if (stopped) moveFlags |= CollisionFlags.Sides;
+        // 同帧技能位移和 Brain 的重力位移可能分别调用 Move。逐次核算，避免把挤出量算作惯性。
+        if (AnimationBrain != null && (moveFlags & CollisionFlags.Sides) == 0)
+            AnimationBrain.RecordHorizontalTravel(requestedX, activeController.transform.position.x - beforeX);
         HandleMoveCollisionFlags(moveFlags, delta);
         return moveFlags;
     }
@@ -476,6 +613,7 @@ public class PlayerCC : MonoBehaviour
 
     public void PlaceCapsuleBottomAt(Vector3 bottomPosition)
     {
+        groundSupport = null;
         if (cc == null)
         {
             transform.position = new Vector3(bottomPosition.x, bottomPosition.y, 0f);
@@ -509,7 +647,10 @@ public class PlayerCC : MonoBehaviour
         controlProxy = proxy;
         controlProxyTransform = proxy.transform;
         controlProxy.enabled = true;
-        controlProxyTransform.forward = facingDirection;
+        Vector3 direction = GetFacing();
+        controlProxyTransform.forward = direction;
+        AnimationBrain?.ChangeControlBody(proxy, direction);
+        playerDeath?.ResetFallDeathHeight();
     }
 
     public void EndControlProxy(bool teleportPlayerToProxy)
@@ -520,7 +661,7 @@ public class PlayerCC : MonoBehaviour
         }
 
         Vector3 proxyPosition = controlProxy.transform.position;
-        Vector3 proxyForward = controlProxy.transform.forward;
+        Vector3 proxyForward = GetFacing();
 
         controlProxy = null;
         controlProxyTransform = null;
@@ -546,6 +687,8 @@ public class PlayerCC : MonoBehaviour
         if (proxyForward.sqrMagnitude > 0.01f)
         {
             facingDirection = proxyForward.normalized;
+            AnimationBrain?.ChangeControlBody(null, facingDirection);
+            playerDeath?.ResetFallDeathHeight();
         }
     }
 
@@ -591,6 +734,7 @@ public class PlayerCC : MonoBehaviour
     public void SetClimbState(bool climbing, float input)
     {
         isClimbing = climbing;
+        if (!climbing) isClimbInvincible = false;
         ClimbInput = climbing ? Mathf.Clamp(input, -1f, 1f) : 0f;
 
 
@@ -782,7 +926,8 @@ public class PlayerCC : MonoBehaviour
     private void RefreshPosture()
     {
         CharacterController activeController = GetCharacterController();
-        isGrounded = activeController != null && activeController.isGrounded;
+        if (groundSupport == null || activeController != groundSupport || isClimbing || AnimationBrain == null)
+            isGrounded = activeController != null && activeController.enabled && activeController.isGrounded;
 
         if (isClimbing)
         {
@@ -796,6 +941,7 @@ public class PlayerCC : MonoBehaviour
 
     void LateUpdate()
     {
+        AnimationBrain?.FinishFrame();
         Transform activeTransform = GetControlTransform();
         activeTransform.position = new Vector3(activeTransform.position.x, activeTransform.position.y, 0);
     }
@@ -809,6 +955,11 @@ public class PlayerCC : MonoBehaviour
             return;
         }
 
+        if (active && AnimationBrain != null)
+        {
+            AnimationBrain.ResetPose(GetFacing());
+            SetInputEnabled(false);
+        }
         deathPresentationActive = active;
 
         if (active)
@@ -955,8 +1106,6 @@ public class PlayerCC : MonoBehaviour
             mobileObj.AddComponent<MobileInputManager>();
         }
 
-        cc = GetComponent<CharacterController>();
-        animator = GetComponentInChildren<Animator>();
         playerDeath = GetComponent<PlayerDeath>();
         if (playerDeath == null)
         {
@@ -964,6 +1113,8 @@ public class PlayerCC : MonoBehaviour
         }
         skillController = EnsureSkillController();
 
+        AnimationBrain = GetComponent<PK_PlayerControllerBrain>();
+        bodyPresentation = GetComponent<PlayerBodyPresentation>();
         controls = new PlayerControls();
         playerActions = controls.Player;
         cloakEffect = GetComponent<CloakEffectController>();
@@ -981,6 +1132,11 @@ public class PlayerCC : MonoBehaviour
 
     void OnEnable()
     {
+        if (AnimationBrain != null && controls != null)
+        {
+            playerActions.Move.performed += AnimationBrain.OnMove;
+            playerActions.Move.canceled += AnimationBrain.OnMove;
+        }
         if (controls != null)
         {
             playerActions.Enable();
@@ -989,6 +1145,12 @@ public class PlayerCC : MonoBehaviour
 
     void OnDisable()
     {
+        AnimationBrain?.CancelLadder();
+        if (AnimationBrain != null && controls != null)
+        {
+            playerActions.Move.performed -= AnimationBrain.OnMove;
+            playerActions.Move.canceled -= AnimationBrain.OnMove;
+        }
         if (controls != null)
         {
             playerActions.Disable();
@@ -1006,19 +1168,25 @@ public class PlayerCC : MonoBehaviour
 
     void Update()
     {
+#if UNITY_EDITOR
+        obstacleProbe?.BeginProbeFrame();
+#endif
         if (IsDead)
         {
             return;
         }
 
+        if (Time.timeScale <= 0f || PausePanelController.IsPaused) return;
         TickMovementLocks(Time.deltaTime);
         RefreshPosture();
         RefreshCloakState(false);
-        HandleIntrinsicFacing();
+        if (AnimationBrain != null) AnimationBrain.PrepareInput(skillController.GroundMoveSpeed());
+        else HandleIntrinsicFacing();
         UpdateActiveSkills();
         UpdateClimbExitMove();
         RefreshCloakState();
-        HandleGravityMove();
+        if (AnimationBrain != null) AnimationBrain.SelectActions();
+        else HandleGravityMove();
     }
 
     // ===== 12. 每帧移动、技能更新与物理辅助 =====
@@ -1045,6 +1213,12 @@ public class PlayerCC : MonoBehaviour
     private void UpdateActiveSkills()
     {
         EnsureSkillController().UpdateSkills(gameObject, this, CurrentPosture);
+    }
+
+    internal float AdvanceGravity()
+    {
+        HandleGravity();
+        return verticalVelocity;
     }
 
     private void HandleGravityMove()
