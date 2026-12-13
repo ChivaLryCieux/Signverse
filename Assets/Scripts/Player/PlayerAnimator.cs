@@ -9,8 +9,6 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private Vector2 moveInput;
 
-    private PlayerControls controls;
-
     private bool isRunning;
     private bool isJumping;
     private bool hasRun;
@@ -34,33 +32,14 @@ public class PlayerAnimatorController : MonoBehaviour
 
     void Awake()
     {
-        controls = new PlayerControls();
-
         animator = GetComponent<Animator>();
         controller = GetComponentInParent<PlayerCC>();
         CacheAnimatorParameters();
     }
 
-    void OnEnable()
-    {
-        controls.Enable();
-
-
-    }
-
-    void OnDisable()
-    {
-        controls.Disable();
-
-  
-    }
-
     void Update()
     {
-        // 获取移动输入（键盘 + 移动端虚拟摇杆）
-        Vector2 kbMove = controls.Player.Move.ReadValue<Vector2>();
-        Vector2 mobileMove = MobileInputManager.MoveInput;
-        moveInput = Vector2.ClampMagnitude(kbMove + mobileMove, 1f);
+        moveInput = controller != null ? controller.GetMoveInput() : GameInput.Player.Move.ReadValue<Vector2>();
 
         // 判断是否移动
         isRunning =

@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using System.Collections;
 using UnityEngine.Events;
@@ -102,14 +101,7 @@ public class SavePanelController : MonoBehaviour
         }
 
 
-        bool tapped =
-            (Mouse.current != null &&
-             Mouse.current.leftButton.wasPressedThisFrame)
-             ||
-            (Touchscreen.current != null &&
-             Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
-             ||
-            MobileInputManager.InteractPressed;
+        bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
 
 
         if (!tapped)
@@ -124,10 +116,8 @@ public class SavePanelController : MonoBehaviour
         Detect3DClick();
 
         // Q+U+I+T 退出游戏
-        if (Keyboard.current.qKey.isPressed &&
-            Keyboard.current.uKey.isPressed &&
-            Keyboard.current.iKey.isPressed &&
-            Keyboard.current.tKey.wasPressedThisFrame)
+        if (GameInput.UI.Quit.IsPressed() && GameInput.UI.QuitU.IsPressed() &&
+            GameInput.UI.QuitI.IsPressed() && GameInput.UI.QuitT.WasPressedThisFrame())
         {
             Application.Quit();
         }
@@ -152,18 +142,7 @@ public class SavePanelController : MonoBehaviour
         }
 
 
-        Vector2 screenPos =
-            Mouse.current != null
-            ?
-            Mouse.current.position.ReadValue()
-            :
-            (
-                Touchscreen.current != null
-                ?
-                (Vector2)Touchscreen.current.primaryTouch.position.ReadValue()
-                :
-                Vector2.zero
-            );
+        Vector2 screenPos = GameInput.Pointer;
 
 
         Ray ray = mainCamera.ScreenPointToRay(screenPos);

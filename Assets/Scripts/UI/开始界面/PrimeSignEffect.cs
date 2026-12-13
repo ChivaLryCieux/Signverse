@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using Cinemachine;
 
@@ -91,14 +90,7 @@ public class VolumeClickEffect : MonoBehaviour
 
     private void Update()
     {
-        bool tapped =
-            (Mouse.current != null &&
-             Mouse.current.leftButton.wasPressedThisFrame)
-             ||
-            (Touchscreen.current != null &&
-             Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
-             ||
-            MobileInputManager.InteractPressed;
+        bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
 
 
         if (tapped)
@@ -120,18 +112,7 @@ public class VolumeClickEffect : MonoBehaviour
         }
 
 
-        Vector2 screenPosition =
-            Mouse.current != null
-            ?
-            Mouse.current.position.ReadValue()
-            :
-            (
-                Touchscreen.current != null
-                ?
-                (Vector2)Touchscreen.current.primaryTouch.position.ReadValue()
-                :
-                Vector2.zero
-            );
+        Vector2 screenPosition = GameInput.Pointer;
 
 
 

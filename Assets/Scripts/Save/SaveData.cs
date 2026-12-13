@@ -25,5 +25,10 @@ public class SaveData
     public int checkpointIndex = -1;
     public PickupSaveState pickup;
     public int boltUnlockedCount;
+    public List<string> shownTutorials = new List<string>();
+    public List<string> completedTutorials = new List<string>();
+    // 保留旧版 02、04 的完成记录，用于兼容旧档。
+    public bool surfaceTutorialCompleted;
+    public bool rewindTutorialCompleted;
     public List<string> unlockedSkillIds = new List<string>();
 }

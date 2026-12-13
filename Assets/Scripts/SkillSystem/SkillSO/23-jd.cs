@@ -41,7 +41,7 @@ namespace Skills
                 return;
             }
 
-            if (posture != PlayerCC.Posture.Grounded)
+            if (!controller.CanReadInput || posture != PlayerCC.Posture.Grounded)
             {
                 CancelCharge();
                 return;

@@ -29,6 +29,35 @@ public class SaveManager : MonoBehaviour
     // Continue 模式下缓存已读取的存档，供场景加载后应用。
     public SaveData LoadedSave { get; private set; }
 
+    // 只交给紧接着加载的第二章，不从磁盘猜测是否刚刚通关。
+    private SaveData chapterTransfer;
+
+    // 进入教学就允许回顾。区域说明只有确认最后一页才永久停用。
+    private readonly HashSet<string> shownTutorials = new HashSet<string>();
+    private readonly HashSet<string> completedTutorials = new HashSet<string>();
+    public bool HasSeenTutorial(string key) => shownTutorials.Contains(key);
+    public bool HasCompletedTutorial(string key) => completedTutorials.Contains(key);
+    public void RecordTutorial(string key) => shownTutorials.Add(key);
+
+    public void CompleteTutorial(string key, PlayerCC player)
+    {
+        if (!completedTutorials.Add(key)) return;
+        RecordTutorial(key);
+        CaptureAndSave(player);
+    }
+
+    private void RestoreTutorials(SaveData data)
+    {
+        shownTutorials.Clear();
+        completedTutorials.Clear();
+        if (data == null) return;
+        if (data.shownTutorials != null) shownTutorials.UnionWith(data.shownTutorials);
+        if (data.completedTutorials != null) completedTutorials.UnionWith(data.completedTutorials);
+        if (data.surfaceTutorialCompleted) completedTutorials.Add("surface");
+        if (data.rewindTutorialCompleted) completedTutorials.Add("rewind");
+        shownTutorials.UnionWith(completedTutorials);
+    }
+
     private static string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
 
     // SetCheckpoint 等已知正确 PlayerCC 的调用方写入后缓存，后续无参 CaptureAndSave 优先使用，
@@ -83,13 +112,30 @@ public class SaveManager : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (mode != LoadSceneMode.Single) return;
         s_lastKnownPlayer = null; // 场景切换后缓存失效
+        SaveData transfer = chapterTransfer;
+        chapterTransfer = null;
         LoadMode pending = PendingMode;
         Debug.Log($"[SaveManager] OnSceneLoaded: scene={scene.name}, pending={pending}");
 
         if (pending == LoadMode.Continue)
         {
             ApplyLoadedSave(LoadedSave);
+        }
+        else if (pending == LoadMode.None && scene.buildIndex == 2 && transfer != null)
+        {
+            PlayerCC player = FindPlayer();
+            if (player == null || PickupUIController.Instance == null || BoltPanelController.Instance == null)
+            {
+                Debug.LogError("[SaveManager] 第二章缺少玩家、标识栏或螺栓面板，无法继承配装。");
+                return;
+            }
+
+            // 新场景的 Awake 已建立默认槽位和出生点。只恢复配装，再以本章出生点存档。
+            RestoreLoadout(player, transfer);
+            DisableCollectedPickups(transfer);
+            CaptureAndSave(player);
         }
 
         if (pending != LoadMode.None)
@@ -105,6 +151,7 @@ public class SaveManager : MonoBehaviour
     {
         DeleteSave();
         LoadedSave = null;
+        RestoreTutorials(null);
         PendingMode = LoadMode.NewGame;
         SceneManager.LoadScene(newGameSceneIndex);
     }
@@ -120,6 +167,7 @@ public class SaveManager : MonoBehaviour
         }
 
         LoadedSave = data;
+        RestoreTutorials(data);
         PendingMode = LoadMode.Continue;
         if (data.sceneBuildIndex >= 0)
         {
@@ -178,7 +226,19 @@ public class SaveManager : MonoBehaviour
     // overridePlayer：可选，调用方已知的 PlayerCC，避免再次搜索（搜索可能找到错误实例）。
     public void CaptureAndSave(PlayerCC overridePlayer = null)
     {
-        SaveData data = CaptureState(overridePlayer);
+        WriteSave(CaptureState(overridePlayer));
+    }
+
+    public void SaveBeforeSceneChange(int destination)
+    {
+        SaveData data = CaptureState();
+        chapterTransfer = data != null && data.sceneBuildIndex == 1 && destination == 2 &&
+                          data.pickup != null ? data : null;
+        WriteSave(data);
+    }
+
+    private static void WriteSave(SaveData data)
+    {
         if (data == null)
         {
             Debug.LogWarning("[SaveManager] CaptureAndSave: CaptureState 返回 null，不存档");
@@ -228,7 +288,11 @@ public class SaveManager : MonoBehaviour
 
         SaveData data = new SaveData
         {
-            sceneBuildIndex = SceneManager.GetActiveScene().buildIndex
+            sceneBuildIndex = SceneManager.GetActiveScene().buildIndex,
+            shownTutorials = new List<string>(shownTutorials),
+            completedTutorials = new List<string>(completedTutorials),
+            surfaceTutorialCompleted = HasCompletedTutorial("surface"),
+            rewindTutorialCompleted = HasCompletedTutorial("rewind")
         };
 
         PlayerDeath death = player.GetComponent<PlayerDeath>();
@@ -268,24 +332,8 @@ public class SaveManager : MonoBehaviour
         return data;
     }
 
-    // ── 继续游戏：把存档应用到当前场景 ──
-
-    private void ApplyLoadedSave(SaveData data)
+    private static void RestoreLoadout(PlayerCC player, SaveData data)
     {
-        if (data == null)
-        {
-            return;
-        }
-
-        PlayerCC player = FindPlayer();
-        if (player == null)
-        {
-            Debug.LogWarning("[SaveManager] ApplyLoadedSave: 未找到 PlayerCC，跳过");
-            return;
-        }
-
-        Debug.Log($"[SaveManager] ApplyLoadedSave: 开始应用存档，cp=({data.checkpointX},{data.checkpointY},{data.checkpointZ})");
-
         // 1. 螺栓解锁数（先恢复，ApplyState 内 SyncBoltSpend 才能用正确的上限重算 spentCount）
         if (BoltPanelController.Instance != null)
         {
@@ -306,6 +354,27 @@ public class SaveManager : MonoBehaviour
                 player.UnlockNewSkill(data.unlockedSkillIds[i]);
             }
         }
+    }
+
+    // ── 继续游戏：把存档应用到当前场景 ──
+
+    private void ApplyLoadedSave(SaveData data)
+    {
+        if (data == null)
+        {
+            return;
+        }
+
+        PlayerCC player = FindPlayer();
+        if (player == null)
+        {
+            Debug.LogWarning("[SaveManager] ApplyLoadedSave: 未找到 PlayerCC，跳过");
+            return;
+        }
+
+        Debug.Log($"[SaveManager] ApplyLoadedSave: 开始应用存档，cp=({data.checkpointX},{data.checkpointY},{data.checkpointZ})");
+
+        RestoreLoadout(player, data);
 
         // 4. 传送玩家到存档点（延一帧，确保 CharacterController 完全就绪后再传送）
         PlayerDeath death = player.GetComponent<PlayerDeath>();

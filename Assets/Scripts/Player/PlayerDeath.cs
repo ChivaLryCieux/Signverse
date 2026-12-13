@@ -147,6 +147,8 @@ public class PlayerDeath : MonoBehaviour
         controller.isGrounded = false;
         controller.ClearMovementLocks();
         controller.SetInputEnabled(false);
+        if (InteractionPanelController.Instance != null && InteractionPanelController.Instance.IsShowingDetail)
+            InteractionPanelController.Instance.Hide();
         controller.SetDeathPresentationActive(true);
         characterController.enabled = false;
 

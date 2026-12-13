@@ -46,7 +46,8 @@ public class PlayerCC : MonoBehaviour
 
     private CharacterController cachedController;
     public CharacterController cc => cachedController != null ? cachedController : cachedController = GetComponent<CharacterController>();
-    private PlayerControls controls; 
+    private bool acceptsInput;
+    public bool CanReadInput => acceptsInput && !GameInput.UIOnly && playerActions.enabled;
     private PlayerControls.PlayerActions playerActions;
     private PlayerDeath playerDeath;
     private SkillController skillController;
@@ -98,7 +99,12 @@ public class PlayerCC : MonoBehaviour
     private float lastGroundJump = float.NegativeInfinity;
     public bool GroundJumpReady => Time.time - lastGroundJump >= groundJumpCooldown;
     public bool HorizontalLocked => moveXDisableTimer > 0f || climbExitUpAnimationLock;
-    internal void RecordGroundJump() => lastGroundJump = Time.time;
+    internal int GroundJumpCount { get; private set; }
+    internal void RecordGroundJump()
+    {
+        lastGroundJump = Time.time;
+        GroundJumpCount++;
+    }
     public bool TryJump(float height, bool continuation = false, bool ownHorizontal = false, bool boosted = false)
     {
         if (height <= 0f || gravity >= 0f || IsDead || CurrentPosture == Posture.Climbing) return false;
@@ -181,6 +187,7 @@ public class PlayerCC : MonoBehaviour
     public Transform GetControlTransform() => controlProxyTransform != null ? controlProxyTransform : transform;
     public Vector2 GetRawMoveInput()
     {
+        if (!CanReadInput) return Vector2.zero;
         Vector2 kb = playerActions.Move.ReadValue<Vector2>();
         Vector2 mobile = MobileInputManager.MoveInput;
         Vector2 combined = kb + mobile;
@@ -198,11 +205,11 @@ public class PlayerCC : MonoBehaviour
         return input;
     }
 
-    public bool IsJumpPressed() => CurrentPosture != Posture.Climbing &&
+    public bool IsJumpPressed() => CanReadInput && CurrentPosture != Posture.Climbing &&
         (playerActions.Jump.IsPressed() || MobileInputManager.JumpHeld);
     public bool WasJumpPressed()
     {
-        if (CurrentPosture == Posture.Climbing) return false;
+        if (!CanReadInput || CurrentPosture == Posture.Climbing) return false;
         bool kb = playerActions.Jump.WasPressedThisFrame();
         bool mobile = MobileInputManager.JumpPressed;
         MobileInputManager.JumpPressed = false; // 消费后重置，不依赖执行顺序
@@ -211,27 +218,28 @@ public class PlayerCC : MonoBehaviour
 
     public bool WasJumpReleased()
     {
-        if (CurrentPosture == Posture.Climbing) return false;
+        if (!CanReadInput || CurrentPosture == Posture.Climbing) return false;
         bool kb = playerActions.Jump.WasReleasedThisFrame();
         bool mobile = MobileInputManager.JumpReleased;
         MobileInputManager.JumpReleased = false;
         return kb || mobile;
     }
 
-    public bool IsDashPressed() => CurrentPosture != Posture.Climbing &&
+    public bool IsDashPressed() => CanReadInput && CurrentPosture != Posture.Climbing &&
         playerActions.Dash.IsPressed();
     public bool WasDashPressed()
     {
-        if (CurrentPosture == Posture.Climbing) return false;
+        if (!CanReadInput || CurrentPosture == Posture.Climbing) return false;
         bool kb = playerActions.Dash.WasPressedThisFrame();
         bool mobile = MobileInputManager.DashPressed;
         MobileInputManager.DashPressed = false;
         return kb || mobile;
     }
 
-    public bool IsHidePressed() => playerActions.Hide.IsPressed() || MobileInputManager.HideHeld;
+    public bool IsHidePressed() => CanReadInput && (playerActions.Hide.IsPressed() || MobileInputManager.HideHeld);
     public bool WasHidePressed()
     {
+        if (!CanReadInput) return false;
         bool kb = playerActions.Hide.WasPressedThisFrame();
         bool mobile = MobileInputManager.HidePressed;
         MobileInputManager.HidePressed = false;
@@ -273,19 +281,8 @@ public class PlayerCC : MonoBehaviour
 
     public void SetInputEnabled(bool enabled)
     {
-        if (controls == null)
-        {
-            return;
-        }
-
-        if (enabled)
-        {
-            playerActions.Enable();
-        }
-        else
-        {
-            playerActions.Disable();
-        }
+        acceptsInput = enabled && isActiveAndEnabled;
+        GameInput.SetPlayerEnabled(this, acceptsInput);
     }
     public void EnableInput()
     {
@@ -341,6 +338,8 @@ public class PlayerCC : MonoBehaviour
     {
         return EnsureSkillController().HasEquippedSkill<T>();
     }
+
+    public bool IsStandingOnRestrictedSurface() => EnsureSkillController().IsStandingOnRestrictedSurface(this);
 
     public bool CanModifySkillLoadout()
     {
@@ -1132,8 +1131,7 @@ public class PlayerCC : MonoBehaviour
 
         AnimationBrain = GetComponent<PK_PlayerControllerBrain>();
         bodyPresentation = GetComponent<PlayerBodyPresentation>();
-        controls = new PlayerControls();
-        playerActions = controls.Player;
+        playerActions = GameInput.Player;
         cloakEffect = GetComponent<CloakEffectController>();
         ResolveDeathSign();
         if (hideDeathSignOnAwake)
@@ -1149,38 +1147,23 @@ public class PlayerCC : MonoBehaviour
 
     void OnEnable()
     {
-        if (AnimationBrain != null && controls != null)
+        if (AnimationBrain != null)
         {
             playerActions.Move.performed += AnimationBrain.OnMove;
             playerActions.Move.canceled += AnimationBrain.OnMove;
         }
-        if (controls != null)
-        {
-            playerActions.Enable();
-        }
+        SetInputEnabled(!IsDead);
     }
 
     void OnDisable()
     {
         AnimationBrain?.CancelLadder();
-        if (AnimationBrain != null && controls != null)
+        if (AnimationBrain != null)
         {
             playerActions.Move.performed -= AnimationBrain.OnMove;
             playerActions.Move.canceled -= AnimationBrain.OnMove;
         }
-        if (controls != null)
-        {
-            playerActions.Disable();
-        }
-    }
-
-    void OnDestroy()
-    {
-        if (controls != null)
-        {
-            controls.Dispose();
-            controls = null;
-        }
+        SetInputEnabled(false);
     }
 
     void Update()

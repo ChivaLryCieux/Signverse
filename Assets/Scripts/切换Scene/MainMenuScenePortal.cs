@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -51,8 +50,7 @@ public class MainMenuScenePortal : MonoBehaviour
     void Update()
     {
         // Q退出
-        if (Keyboard.current != null &&
-            Keyboard.current.qKey.wasPressedThisFrame)
+        if (GameInput.UI.Quit.WasPressedThisFrame())
         {
             Application.Quit();
 
@@ -60,16 +58,13 @@ public class MainMenuScenePortal : MonoBehaviour
         }
 
         // 鼠标左键点击 / 触屏点击
-        bool tapped = (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-                      || (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
-                      || MobileInputManager.InteractPressed;
+        bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
         if (tapped)
         {
             DetectClick();
             MobileInputManager.ConsumeInteractPressed();
         }
-        if ((Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame))
-            || MobileInputManager.ConsumeInteractPressed())
+        if (GameInput.UI.StartGame.WasPressedThisFrame() || GameInput.InteractPressed)
         {
             ChangeScene();
         }
@@ -82,11 +77,7 @@ public class MainMenuScenePortal : MonoBehaviour
             return;
         }
 
-        Vector2 screenPos = Mouse.current != null
-            ? Mouse.current.position.ReadValue()
-            : (Touchscreen.current != null
-                ? (Vector2)Touchscreen.current.primaryTouch.position.ReadValue()
-                : Vector2.zero);
+        Vector2 screenPos = GameInput.Pointer;
 
         Ray ray = mainCamera.ScreenPointToRay(screenPos);
 

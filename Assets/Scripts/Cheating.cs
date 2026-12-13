@@ -52,6 +52,8 @@ public class Cheating : MonoBehaviour
             Keyboard.current.eKey.isPressed &&
             Keyboard.current.rKey.wasPressedThisFrame)
         {
+            if (SceneManager.GetActiveScene().buildIndex == 1 && SaveManager.Instance != null)
+                SaveManager.Instance.SaveBeforeSceneChange(2);
             SceneManager.LoadScene(2);
         }
     }

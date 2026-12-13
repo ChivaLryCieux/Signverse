@@ -161,7 +161,7 @@ public class PickupUISlotView : MonoBehaviour,
 
     // ── 拖动接口 ──
 
-    private bool HasInteractiveItem => initialized && owner != null && item != null &&
+    private bool HasInteractiveItem => !GameInput.UIOnly && initialized && owner != null && item != null &&
         owner.IsUnlocked(item.id) && (role == SlotRole.Unlock || owner.IsEquippedSlotUnlocked(equippedIndex));
 
     public void OnPointerDown(PointerEventData eventData)

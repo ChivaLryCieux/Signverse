@@ -38,7 +38,7 @@ namespace Skills
 
             if (isCharging)
             {
-                if (posture != PlayerCC.Posture.Grounded) { isCharging = false; return; }
+                if (!controller.CanReadInput || posture != PlayerCC.Posture.Grounded) { isCharging = false; return; }
                 if (controller.IsJumpPressed()) controller.ShowCharge();
                 UpdateCharge(controller);
                 return;

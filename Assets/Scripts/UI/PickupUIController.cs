@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using Skills;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class PickupUIController : MonoBehaviour
@@ -155,6 +154,73 @@ public class PickupUIController : MonoBehaviour
 
     // 装备槽组合后真正生效的 SkillBase 快照。它会同步到 PlayerCC.equippedSkills，供动画层读取当前 loadout。
     private readonly List<SkillBase> equippedSkillSnapshot = new List<SkillBase>();
+
+    // UI 引导只读已提交的槽位。拖动预览、图标显隐和存档快照都不代表装备成功。
+    internal TutorialDirector ActiveTutorial { get; set; }
+    internal bool DetailOpen => isDetailPanelOpen;
+    internal bool ChoosingMimic => selectingMimicTarget;
+    internal RectTransform InventoryEnd(bool last)
+    {
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var slot = entries[last ? entries.Length - 1 - i : i]?.unlockSlot;
+            if (slot != null && slot.gameObject.activeInHierarchy) return slot.transform as RectTransform;
+        }
+        return null;
+    }
+
+    internal int EquippedSlotNumber(PickupItemId id)
+    {
+        for (int i = 0; i < equippedSlotOccupied.Length; i++)
+            if (equippedSlotOccupied[i] && equippedSlotItems[i] == id) return i + 1;
+        return 0;
+    }
+
+    internal RectTransform SlotRect(int number)
+    {
+        int i = number - 1;
+        return equippedSlots != null && i >= 0 && i < equippedSlots.Length && equippedSlots[i] != null
+            ? equippedSlots[i].transform as RectTransform : null;
+    }
+
+    internal RectTransform ItemRect(PickupItemId id)
+    {
+        int slot = EquippedSlotNumber(id);
+        if (slot != 0) return SlotRect(slot);
+        return IsUnlocked(id) && entryById.TryGetValue(id, out var entry) && entry.unlockSlot != null
+            ? entry.unlockSlot.transform as RectTransform : null;
+    }
+
+    internal int SuggestedMainSlot()
+    {
+        if (!TryGetEquippedEntry(1, out _)) return 1;
+        if (!TryGetEquippedEntry(2, out _) && !TryGetEquippedEntry(3, out _)) return 2;
+        if (!TryGetEquippedEntry(4, out _) && !TryGetEquippedEntry(5, out _)) return 4;
+        if (!TryGetEquippedEntry(2, out _)) return 2;
+        return !TryGetEquippedEntry(4, out _) ? 4 : 1;
+    }
+
+    internal bool CanAffordMain(PickupItemId id)
+    {
+        if (EquippedSlotNumber(id) != 0) return true;
+        ResolveBoltPanel();
+        int target = SuggestedMainSlot() - 1;
+        return boltPanel == null || CanPayForSlot(id, target);
+    }
+
+    private bool CanPayForSlot(PickupItemId id, int target)
+    {
+        int refund = equippedSlotOccupied[target] ? GetEquippedItemBoltCost(equippedSlotItems[target]) : 0;
+        return GetEquippedItemBoltCost(id) <= boltPanel.AvailableCount + refund;
+    }
+
+    internal bool HasActivePair(int main)
+    {
+        if (!TryGetEquippedEntry(main, out var first) || !TryGetEquippedEntry(main + 1, out var second) ||
+            !TryBuildLinkedSkillLookup(first, second, out var exact, out var prefix)) return false;
+        var skill = FindSkill(exact, prefix);
+        return skill != null && equippedSkillSnapshot.Contains(skill);
+    }
 
     public bool IsHudVisible => isHudVisible;
     public PickupItemId CurrentDetailItem => currentDetailItem;
@@ -329,6 +395,8 @@ public class PickupUIController : MonoBehaviour
         }
         // 模仿只影响图标与组合，详情始终使用标志本身的身份。
         ShowDetailPanel(entry.id);
+        if (isDetailPanelOpen && activeDetailPanel != null && activeDetailPanel.activeInHierarchy && ActiveTutorial != null)
+            ActiveTutorial.OnIconDetailOpened();
     }
 
     public void ShowDetailPanel(PickupItemId id)
@@ -520,18 +588,19 @@ public class PickupUIController : MonoBehaviour
 
     private void HandleHudShortcuts()
     {
-        var keyboard = Keyboard.current;
-        if (keyboard == null) return;
+        if (PausePanelController.IsPaused) return;
 
         // 与暂停菜单共用按下帧。无论两个 Update 的先后顺序，Esc 都只关闭最上层详情。
-        if (keyboard.escapeKey.wasPressedThisFrame && isDetailPanelOpen)
+        if (GameInput.CancelPressed && isDetailPanelOpen)
         {
             HideDetailPanel();
             return;
         }
 
-        if (keyboard.tabKey.wasPressedThisFrame) ToggleHudVisibility();
-        if (keyboard.mKey.wasPressedThisFrame) ToggleMimicTarget();
+        if (GameInput.UIOnly) return;
+        if (GameInput.UI.ToggleHUD.WasPressedThisFrame() && (ActiveTutorial == null || !ActiveTutorial.IsRunning))
+            ToggleHudVisibility();
+        if (GameInput.UI.Mimic.WasPressedThisFrame()) ToggleMimicTarget();
     }
 
     private void ToggleMimicTarget()
@@ -979,7 +1048,6 @@ public class PickupUIController : MonoBehaviour
             appliedLinkedSkills.Clear();
         }
 
-        // 记录当前联动特效状态（是否正在显示）
         bool wasShowing23 = IsLinkedEffectShowing(0);
         bool wasShowing45 = IsLinkedEffectShowing(1);
 
@@ -1102,6 +1170,9 @@ public class PickupUIController : MonoBehaviour
             yield return new WaitForSeconds(linkedEffectDelay);
         }
 
+        int main = effectIndex == 0 ? 2 : 4;
+        if (!HasLinkedSkill(main, main + 1)) yield break;
+
         // 再触发菱形背景
         if (linkedDiamondBgAnimators != null && effectIndex < linkedDiamondBgAnimators.Length)
         {
@@ -1219,6 +1290,7 @@ public class PickupUIController : MonoBehaviour
             Animator lineAnim = linkedDiamondLineAnimators[effectIndex];
             if (lineAnim != null)
             {
+                lineAnim.ResetTrigger("Reveal");
                 lineAnim.SetTrigger("Hide");
             }
         }
@@ -1228,6 +1300,7 @@ public class PickupUIController : MonoBehaviour
             Animator bgAnim = linkedDiamondBgAnimators[effectIndex];
             if (bgAnim != null)
             {
+                bgAnim.ResetTrigger("Reveal");
                 bgAnim.SetTrigger("Hide");
             }
         }
@@ -1297,7 +1370,7 @@ public class PickupUIController : MonoBehaviour
         if (isLinking)
         {
             // 联动时，延迟后切换到 Outline 材质
-            StartCoroutine(SwitchMaterialDelayed(mainIcon, subIcon, linkedOutlineMaterial, linkedMaterialSwitchDelay));
+            StartCoroutine(SwitchMaterialDelayed(mainSlotNumber, mainIcon, subIcon, linkedOutlineMaterial, linkedMaterialSwitchDelay));
         }
         else
         {
@@ -1307,14 +1380,14 @@ public class PickupUIController : MonoBehaviour
     }
 
     // 延迟后切换到指定材质（带渐入效果）。
-    private IEnumerator SwitchMaterialDelayed(Image mainImg, Image subImg, Material targetMat, float delay)
+    private IEnumerator SwitchMaterialDelayed(int mainSlotNumber, Image mainImg, Image subImg, Material targetMat, float delay)
     {
         if (delay > 0f)
         {
             yield return new WaitForSeconds(delay);
         }
 
-        // 保存原始材质，以便后续恢复
+        if (!HasLinkedSkill(mainSlotNumber, mainSlotNumber + 1)) yield break;
         if (mainImg.material != targetMat)
         {
             mainImg.material = targetMat;
@@ -1355,7 +1428,8 @@ public class PickupUIController : MonoBehaviour
     private IEnumerator FadeMaterialOut(Image mainImg, Image subImg)
     {
         // 如果图片的 sprite 已经被清空（技能被卸下），直接返回
-        if (mainImg.sprite == null || subImg.sprite == null)
+        if (mainImg.sprite == null || subImg.sprite == null ||
+            mainImg.material != linkedOutlineMaterial || subImg.material != linkedOutlineMaterial)
         {
             mainImg.material = null;
             subImg.material = null;
@@ -1598,27 +1672,11 @@ public class PickupUIController : MonoBehaviour
 
     private static bool TryGetPointerPosition(out Vector2 screenPos)
     {
-        if (Mouse.current != null)
-        {
-            screenPos = Mouse.current.position.ReadValue();
-            return true;
-        }
-
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
-        {
-            screenPos = Touchscreen.current.primaryTouch.position.ReadValue();
-            return true;
-        }
-
-        screenPos = Vector2.zero;
-        return false;
+        screenPos = GameInput.Pointer;
+        return GameInput.UI.Point.controls.Count > 0;
     }
 
-    private static bool IsPointerReleased()
-    {
-        return (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame)
-            || (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasReleasedThisFrame);
-    }
+    private static bool IsPointerReleased() => GameInput.ClickReleased;
 
     // ══════════════════════════════════════════════════════
     //  拖动系统
@@ -1960,11 +2018,8 @@ public class PickupUIController : MonoBehaviour
             }
 
             // 检查螺栓消耗
-            int itemCost = GetEquippedItemBoltCost(dragSourceItem);
-            int replacedCost = equippedSlotOccupied[i] ? GetEquippedItemBoltCost(equippedSlotItems[i]) : 0;
-
             ResolveBoltPanel();
-            if (boltPanel != null && itemCost > boltPanel.AvailableCount + replacedCost)
+            if (boltPanel != null && !CanPayForSlot(dragSourceItem, i))
             {
                 boltPanel.ShowInsufficient();
                 AnimateDragReturn();

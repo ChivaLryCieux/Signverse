@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityEngine.InputSystem;
 
 public class PausePanelController : MonoBehaviour
 {
@@ -10,6 +9,8 @@ public class PausePanelController : MonoBehaviour
     [Header("Panel")]
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private GameObject tipPanel;
+    [SerializeField, InspectorName("帮助 · 教学手册")] private TutorialGuide tutorialGuide;
+    [SerializeField, InspectorName("帮助 · 回顾样式")] private TutorialArchiveStyle archiveStyle;
     [SerializeField] private bool hideOnStart = true;
 
     [Header("Pause")]
@@ -78,10 +79,10 @@ public class PausePanelController : MonoBehaviour
 
     void Update()
     {
-        if (PickupUIController.BlocksPauseEscape || CartoonPanelController.IsPlaying)
+        if (PickupUIController.BlocksPauseEscape || CartoonPanelController.IsPlaying || VortexSceneTransition.IsPlaying)
             return;
 
-        if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || MobileInputManager.ConsumePausePressed())
+        if (GameInput.CancelPressed || MobileInputManager.ConsumePausePressed())
         {
             if (IsTipPanelOpen())
             {
@@ -125,6 +126,7 @@ public class PausePanelController : MonoBehaviour
 
         SetPanelVisible(true);
         activePanel = this;
+        GameInput.SetModal(this, true);
 
         if (pauseGameWhenOpen)
         {
@@ -140,6 +142,7 @@ public class PausePanelController : MonoBehaviour
 
     public void Hide()
     {
+        GameInput.SetModal(this, false);
         SetTipPanelVisible(false);
         SetPanelVisible(false);
 
@@ -189,9 +192,21 @@ public class PausePanelController : MonoBehaviour
             return;
         }
 
+        if (tutorialGuide == null)
+        {
+            var director = FindObjectOfType<TutorialDirector>();
+            if (director != null) tutorialGuide = director.Guide;
+        }
+        if (tutorialGuide == null || tutorialGuide.lessons == null) return;
+
         SetPanelVisible(false);
+        tipPanel.transform.SetAsLastSibling();
         SetTipPanelVisible(true);
         activePanel = this;
+        GameInput.SetModal(this, true);
+        if (!tipPanel.TryGetComponent<TutorialArchive>(out var archive))
+            archive = tipPanel.AddComponent<TutorialArchive>();
+        archive.Open(tutorialGuide, archiveStyle, CloseTipPanel);
     }
 
     public void CloseTipPanel()
@@ -199,18 +214,22 @@ public class PausePanelController : MonoBehaviour
         SetTipPanelVisible(false);
         SetPanelVisible(true);
         activePanel = this;
+        GameInput.SetModal(this, true);
     }
 
     public void LoadMainMenuScene()
     {
         RestoreTimeScaleBeforeAction();
+        GameInput.SetModal(this, false);
         activePanel = null;
         SaveManager.Instance?.CaptureAndSave();
         SceneManager.LoadScene(0);
     }
 
-    private void OnDestroy()
+    private void OnDisable()
     {
+        if (activePanel != this) return;
+        GameInput.SetModal(this, false);
         if (pauseGameWhenOpen && (IsOpen || IsTipPanelOpen()))
         {
             Time.timeScale = previousTimeScale;

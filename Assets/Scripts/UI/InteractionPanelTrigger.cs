@@ -1,6 +1,6 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
+[DefaultExecutionOrder(-100)]
 [RequireComponent(typeof(Collider))]
 public class InteractionPanelTrigger : MonoBehaviour
 {
@@ -10,11 +10,41 @@ public class InteractionPanelTrigger : MonoBehaviour
 
     [Header("Panel 控制器")]
     [SerializeField] private InteractionPanelController panelController;
-    [SerializeField] private bool hidePanelOnExit = true;
+    [SerializeField, InspectorName("离开时收起靠近提示"), Tooltip("仅影响提示。已打开的正文离开范围后仍可按 E 关闭。")]
+    private bool hidePanelOnExit = true;
 
     private GameObject extraObject;
 
+    [SerializeField, Tooltip("留空仍为普通叙事。教学由父节点的 TutorialDirector 按此 ID 查表。")]
+    private string tutorialKey;
+    private TutorialDirector director;
+    private PlayerCC visitor;
+    private bool promptHidden;
     private bool playerInRange;
+    internal bool InRange => playerInRange;
+
+    internal bool IsTutorial => director != null && director.Lookup(tutorialKey) != null;
+
+    private void ShowPrompt()
+    {
+        if (panelController != null && panelController.IsShowingDetail)
+        {
+            // 阅读中进入另一个区域时，连同提示底图一起延后。
+            promptHidden = true;
+            return;
+        }
+        promptHidden = false;
+        if (panelController != null) panelController.ShowFixed(this);
+        extraObject = GetRecordBG();
+        if (extraObject != null) extraObject.SetActive(true);
+    }
+
+    private void HidePrompt()
+    {
+        promptHidden = true;
+        if (panelController != null) panelController.HideFromTrigger(this);
+        if (extraObject != null) extraObject.SetActive(false);
+    }
 
     private GameObject GetRecordBG()
     {
@@ -44,70 +74,63 @@ public class InteractionPanelTrigger : MonoBehaviour
     }
 
     private void Awake()
-{
-    ResolvePanelController();
-
-
-
-    
-
-    // 默认关闭
-    if (extraObject != null)
     {
-        extraObject.SetActive(false);
+        ResolvePanelController();
+        if (!string.IsNullOrEmpty(tutorialKey)) director = GetComponentInParent<TutorialDirector>();
     }
-}
 
     private void Update()
     {
-        if (!playerInRange || !WasInteractPressed())
+        if (!playerInRange) return;
+        if (IsTutorial)
         {
-            return;
-        }
-
-        ResolvePanelController();
-
-        
-        if (panelController == null)
-        {
-            Debug.LogWarning("InteractionPanelTrigger 没有找到 InteractionPanelController，无法显示 Panel。", this);
-            return;
-        }
-
-        // E键：关闭详情
-        if (panelController.IsDetailOpenFor(this))
-        {
-            panelController.HideFromTrigger(this);
-
-            // 同步关闭
-            if (extraObject != null)
+            if (!director.Lookup(tutorialKey).UsesMarker) return;
+            if (promptHidden && !director.IsRunning && (panelController == null || !panelController.IsOpen))
+                ShowPrompt();
+            if (GameInput.WorldInteractPressed() && director.Visit(tutorialKey, visitor, true))
             {
-                extraObject.SetActive(false);
+                GameInput.ConsumeInteract();
+                HidePrompt();
             }
-
             return;
         }
 
+        if (promptHidden && panelController != null && !panelController.IsOpen) ShowPrompt();
+        if (GameInput.WorldInteractPressed()) TryRead();
+    }
 
-        // E键：打开详情
+    // 自动打开与按 E 共用入口。正文期间只由面板接收关闭操作。
+    internal bool TryRead()
+    {
+        if (!playerInRange || IsTutorial || GameInput.UIOnly || PickupUIController.BlocksPauseEscape)
+            return false;
+        ResolvePanelController();
+        if (panelController == null) return false;
         panelController.ShowDetail(this, background, bodyText);
-
-        // 同步关闭（交互成功瞬间）
-        if (extraObject != null)
-        {
-            extraObject.SetActive(false);
-        }
+        if (!panelController.IsDetailOpenFor(this)) return false;
+        if (extraObject != null) extraObject.SetActive(false);
+        return true;
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.GetComponentInParent<PlayerCC>() == null)
+        var actor = other.GetComponentInParent<PlayerCC>();
+        if (actor == null) return;
+
+        if (IsTutorial && !director.Lookup(tutorialKey).UsesMarker)
         {
+            director.EnterZone(tutorialKey, actor);
             return;
         }
-
         playerInRange = true;
         ResolvePanelController();
+        if (IsTutorial)
+        {
+            visitor = actor;
+            if (director.IsRunning || director.Visit(tutorialKey, visitor, false)) HidePrompt();
+            else ShowPrompt();
+            return;
+        }
 
         if (panelController == null)
         {
@@ -115,37 +138,17 @@ public class InteractionPanelTrigger : MonoBehaviour
             return;
         }
 
-        panelController.ShowFixed(this);
+        ShowPrompt();
+    }
 
-        extraObject = GetRecordBG();
-
-        // 进入时显示
-        if (extraObject != null)
-        {
-            extraObject.SetActive(true);
-        }
+    private void OnDisable()
+    {
+        if (playerInRange) ForceExit();
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.GetComponentInParent<PlayerCC>() == null)
-        {
-            return;
-        }
-
-        playerInRange = false;
-
-        if (hidePanelOnExit && panelController != null)
-        {
-            panelController.HideFromTrigger(this);
-        }
-
-        extraObject = GetRecordBG();
-        // 离开时关闭
-        if (extraObject != null)
-        {
-            extraObject.SetActive(false);
-        }
+        if (playerInRange && other.GetComponentInParent<PlayerCC>() != null) ForceExit();
     }
 
     public void ForceExit()
@@ -165,13 +168,6 @@ public class InteractionPanelTrigger : MonoBehaviour
         }
     }
 
-    private bool WasInteractPressed()
-    {
-        return !CartoonPanelController.IsPlaying &&
-               ((Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                || MobileInputManager.ConsumeInteractPressed());
-    }
-
     private void ResolvePanelController()
     {
         if (panelController != null)
@@ -185,15 +181,5 @@ public class InteractionPanelTrigger : MonoBehaviour
         {
             panelController = FindObjectOfType<InteractionPanelController>();
         }
-    }
-    public Sprite GetBackground()
-    {
-        return background;
-    }
-
-
-    public string GetBodyText()
-    {
-        return bodyText;
     }
 }

@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 
 [RequireComponent(typeof(Collider))]
@@ -10,6 +9,9 @@ public class PickupCollectible : MonoBehaviour
     [SerializeField] private PickupItemId itemId;
 
     public PickupItemId ItemId => itemId;
+
+    // 只发布场景拾取真正新增标识的结果。读档、调试解锁、装卸均不经过这里。
+    public static event System.Action<PickupCollectible, PlayerCC> FirstCollected;
     [SerializeField] private string playerTag = "Player";
     [SerializeField] private bool destroyAfterPickup = true;
 
@@ -131,7 +133,10 @@ public class PickupCollectible : MonoBehaviour
 
         if (uiController != null)
         {
+            bool alreadyOwned = uiController.IsUnlocked(itemId);
             uiController.Unlock(itemId);
+            if (!alreadyOwned && uiController.IsUnlocked(itemId))
+                FirstCollected?.Invoke(this, player);
         }
         else
         {
@@ -165,9 +170,7 @@ public class PickupCollectible : MonoBehaviour
 
     private bool WasInteractPressed()
     {
-        return !CartoonPanelController.IsPlaying &&
-               ((Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                || MobileInputManager.ConsumeInteractPressed());
+        return GameInput.WorldInteractPressed();
     }
 
     private void ShowPrompt()

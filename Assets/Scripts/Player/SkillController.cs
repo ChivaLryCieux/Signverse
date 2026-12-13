@@ -261,6 +261,28 @@ public class SkillController : MonoBehaviour
         return IsStandingOnAnyTaggedSurface(owner, skillLoadoutSurfaceTags);
     }
 
+    // 与换装共用脚底球扫和允许标签。没有命中、墙面或短暂离地不能当成禁换装地面。
+    public bool IsStandingOnRestrictedSurface(PlayerCC owner)
+    {
+        if (owner == null || !owner.isGrounded || owner.isClimbing || owner.IsDead ||
+            skillLoadoutSurfaceTags == null || skillLoadoutSurfaceTags.Count == 0) return false;
+
+        int count = GetSkillLoadoutSurfaceHits(owner);
+        if (count == 0 || HasAnyTaggedSurfaceHit(skillLoadoutSurfaceHitBuffer, count, skillLoadoutSurfaceTags))
+            return false;
+
+        var cc = owner.GetCharacterController();
+        float minY = Mathf.Max(0.01f, Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad) - 0.001f);
+        for (int i = 0; i < count; i++)
+        {
+            var hit = skillLoadoutSurfaceHitBuffer[i];
+            if (hit.collider != null && hit.normal.y >= minY && hit.collider != cc &&
+                !hit.collider.transform.IsChildOf(owner.transform) &&
+                hit.collider.GetComponentInParent<PlayerCC>() != owner) return true;
+        }
+        return false;
+    }
+
     public void UpdateSkills(GameObject user, PlayerCC owner, PlayerCC.Posture posture)
     {
         IList<SkillBase> activeSkills = GetActiveSkillsForUpdate();

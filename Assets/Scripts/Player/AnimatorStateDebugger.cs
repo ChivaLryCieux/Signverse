@@ -80,7 +80,6 @@ public class AnimatorStateDebugger : MonoBehaviour
     public bool syncRunFromPlayerInput = true;
 
     [Header("Input System Class")]
-    public PlayerControls inputActions; // 你的输入系统生成类
 
     Vector2 move;
     float jumpAxis;
@@ -148,8 +147,6 @@ public class AnimatorStateDebugger : MonoBehaviour
 
     void Awake()
     {
-        inputActions = new PlayerControls();
-
         // Lry的修改：自动补齐 Animator 引用，支持脚本挂在带 Animator 的角色模型节点上，减少 Inspector 手动绑定错误。
         if (animator == null)
         {
@@ -175,17 +172,6 @@ public class AnimatorStateDebugger : MonoBehaviour
         // Lry的修改：启动时缓存参数表，后续 SetParameter 走存在性检查，避免 Animator Controller 参数名未统一时直接抛异常。
         CacheAnimatorParameters();
     }
-
-    void OnEnable()
-    {
-        inputActions.Enable();
-    }
-
-    void OnDisable()
-    {
-        inputActions.Disable();
-    }
-
 
     void Update()
     {
@@ -240,19 +226,11 @@ public class AnimatorStateDebugger : MonoBehaviour
     // }
     void HandleInput()
     {
-        // 移动输入：键盘 + 虚拟摇杆
-        Vector2 kbMove = inputActions.Player.Move.ReadValue<Vector2>();
-        Vector2 mobileMove = MobileInputManager.MoveInput;
-        move = Vector2.ClampMagnitude(kbMove + mobileMove, 1f);
-
-        // 跳跃轴：键盘 + 虚拟按钮 held（仅用于动画权重，不消费标志）
-        jumpAxis = inputActions.Player.Jump.ReadValue<float>();
-        if (MobileInputManager.JumpHeld) jumpAxis = 1f;
-
-        // 冲刺/隐身：仅用键盘 inputActions 的 triggered（动画不需要精确的单帧触发）
-        dashPressed = inputActions.Player.Dash.triggered;
-
-        hidePressed = inputActions.Player.Hide.triggered;
+        // 只观察角色输入，不再创建一套独立的动作映射。
+        move = controller.GetMoveInput();
+        jumpAxis = controller.IsJumpPressed() ? 1f : 0f;
+        dashPressed = controller.CanReadInput && GameInput.Player.Dash.triggered;
+        hidePressed = controller.CanReadInput && GameInput.Player.Hide.triggered;
     }
 
     //========================

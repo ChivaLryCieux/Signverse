@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(Collider))]
 public class BoltPickupTrigger : MonoBehaviour
@@ -162,9 +161,7 @@ public class BoltPickupTrigger : MonoBehaviour
     private bool WasInteractPressed()
     {
         
-        return !CartoonPanelController.IsPlaying &&
-               ((Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                || MobileInputManager.ConsumeInteractPressed());
+        return GameInput.WorldInteractPressed();
     }
 
     private void ShowTip()

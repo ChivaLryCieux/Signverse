@@ -190,6 +190,7 @@ Assets/
    ClimbGroundInvincibility.cs
    ClimbTransitionTrigger.cs
    CloakEffectController.cs
+   GameInput.cs
    LadderController.cs
    LadderSettings.cs
    PlayerAnimator.cs
@@ -236,6 +237,15 @@ Assets/
     CipherPanelController.cs
     CipherPanelKey.cs
     CipherPanelTrigger.cs
+   Tutorial/
+    TutorialArchive.cs
+    TutorialArchiveStyle.cs
+    TutorialBookmark.cs
+    TutorialDirector.cs
+    TutorialGuide.cs
+    TutorialOverlay.cs
+    TutorialRules.cs
+    TutorialSpotlight.cs
    开始界面/
     ButtonMoveCamrea.cs
     ContinueGameEffectController.cs
@@ -246,10 +256,13 @@ Assets/
    BoltPanelController.cs
    BoltPickupTipController.cs
    CanvasAudio.cs
+   CartoonBackdrop.cs
    CartoonPanelController.cs
+   CartoonStyle.cs
    InactiveWhenStart.cs
    InteractionPanelController.cs
    InteractionPanelTrigger.cs
+   NarrativeStyle.cs
    PausePanelController.cs
    PickupUIController.cs
    PickupUISlotView.cs
@@ -260,6 +273,7 @@ Assets/
    TMPFadeOut.cs
    TMPTypewriter.cs
    UIImageFadeIn.cs
+   VortexSceneTransition.cs
   切换Scene/
    LocalRotationSwing.cs
    MainMenuScenePortal.cs

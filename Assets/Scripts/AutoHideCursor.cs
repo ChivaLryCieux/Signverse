@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class AutoHideCursor : MonoBehaviour
 {
@@ -47,20 +46,5 @@ public class AutoHideCursor : MonoBehaviour
         }
     }
 
-    private static Vector3 GetMousePosition()
-    {
-        if (Mouse.current != null)
-        {
-            Vector2 pos = Mouse.current.position.ReadValue();
-            return new Vector3(pos.x, pos.y, 0f);
-        }
-
-        if (Touchscreen.current != null)
-        {
-            Vector2 pos = Touchscreen.current.primaryTouch.position.ReadValue();
-            return new Vector3(pos.x, pos.y, 0f);
-        }
-
-        return Vector3.zero;
-    }
+    private static Vector3 GetMousePosition() => GameInput.Pointer;
 }

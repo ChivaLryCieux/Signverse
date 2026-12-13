@@ -1,7 +1,5 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(CanvasGroup))]
@@ -9,477 +7,213 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
 {
     private static CartoonPanelController activePanel;
 
-    [Header("Panel")]
+    [Header("开场漫画")]
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private Button startGameButton;
     [SerializeField] private bool playOnStart = true;
     [SerializeField] private bool hideWhenFinished = true;
-
-    [Header("Images")]
-    [SerializeField] private Image[] pictureImages;
-
-    [Header("Fade")]
-    [SerializeField] private float fadeDuration = 0.35f;
+    [SerializeField, InspectorName("旋涡与翻页样式")] private CartoonStyle style;
+    [SerializeField, InspectorName("全屏背景")] private Image backdrop;
+    [SerializeField, InspectorName("画板顺序")] private Image[] pictureImages;
+    [SerializeField, InspectorName("无样式时淡入时长")] private float fadeDuration = .35f;
     [SerializeField] private bool useUnscaledTime = true;
-
-    [Header("Player Lock")]
-    [SerializeField] private PlayerCC player;
     [SerializeField] private bool disablePlayerInput = true;
     [SerializeField] private bool controlCursor = true;
 
-    private CanvasGroup panelCanvasGroup;
-    private Coroutine transitionCoroutine;
+    private enum State { Hidden, Revealing, Reading, Leaving }
+    private State state;
+    private CanvasGroup group;
+    private CartoonBackdrop effect;
+    private bool layered;
+    private Image[] pages;
+    private float[] alphas;
     private int currentIndex;
-    private bool isShowing;
-    private bool isTransitioning;
-    private bool playerInputWasDisabledByPanel;
-    private bool previousCursorVisible;
-    private CursorLockMode previousCursorLockState;
-    private bool cursorWasChangedByPanel;
-    private float[] pictureTargetAlphas;
+    private float total, elapsed;
+    private bool savedCursor, cursorVisible;
+    private CursorLockMode lockMode;
 
-    public bool IsShowing => isShowing;
-    public bool IsOnLastPicture => pictureImages != null && pictureImages.Length > 0 && currentIndex >= pictureImages.Length - 1;
-    public static bool IsPlaying => activePanel != null && activePanel.isShowing;
+    public bool IsShowing => state != State.Hidden;
+    public bool IsOnLastPicture => pages != null && currentIndex == pages.Length - 1;
+    public static bool IsPlaying => activePanel != null && activePanel.IsShowing;
 
     private void Reset()
     {
         panelRoot = gameObject;
-        panelCanvasGroup = GetComponent<CanvasGroup>();
+        backdrop = GetComponent<Image>();
         startGameButton = GetComponentInChildren<Button>(true);
     }
 
     private void Awake()
     {
-        ResolveReferences();
-        CachePictureTargetAlphas();
-        SetupStartButton();
+        if (panelRoot == null) panelRoot = gameObject;
+        if (!panelRoot.TryGetComponent(out group)) group = panelRoot.AddComponent<CanvasGroup>();
+        if (startGameButton == null) startGameButton = GetComponentInChildren<Button>(true);
+        if (startGameButton != null) startGameButton.onClick.AddListener(FinishAndStartGame);
 
-        // 继续游戏时不播放开场漫画（只有新游戏/首次进入才播放）
-        bool shouldPlay = playOnStart;
-        if (SaveManager.Instance != null && SaveManager.Instance.PendingMode == SaveManager.LoadMode.Continue)
-        {
-            shouldPlay = false;
-        }
-
-        if (shouldPlay)
-        {
-            Show();
-        }
-        else
-        {
-            HideImmediate();
-        }
+        bool continuing = SaveManager.Instance != null &&
+                          SaveManager.Instance.PendingMode == SaveManager.LoadMode.Continue;
+        if (playOnStart && !continuing) Show();
+        else Hide(true);
     }
 
-    private void OnDestroy()
+    private void Prepare()
     {
-        RestorePlayerInput();
-        RestoreCursor();
-        if (activePanel == this)
-        {
-            activePanel = null;
-        }
-    }
+        if (pages != null) return;
+        pages = System.Array.FindAll(pictureImages ?? System.Array.Empty<Image>(), p => p != null && p.sprite != null);
+        alphas = new float[pages.Length];
+        if (backdrop != null && style != null && style.shader != null && style.shader.isSupported)
+            effect = new CartoonBackdrop(backdrop, style);
 
-    private void Update()
-    {
-        if (!isShowing || isTransitioning || IsOnLastPicture)
+        // 旧独立预制体是逐格叠加的透明漫画，沿用其布局，仅在底层绘制旋涡。
+        layered = effect == null || !System.Array.Exists(pages, page => style.Mode(page.sprite) != 0);
+        for (int i = 0; i < pages.Length; i++)
         {
-            return;
-        }
-
-        if ((Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-            || MobileInputManager.ConsumeInteractPressed())
-        {
-            PlayNextPicture();
+            alphas[i] = pages[i].color.a;
+            // 在合成模式下 Image 只保留原始画板引用，不重复叠画十层全屏图片。
+            pages[i].enabled = layered;
+            if (layered) SetAlpha(i, 0);
         }
     }
 
     public void Show()
     {
-        ResolveReferences();
-
-        if (pictureImages == null || pictureImages.Length == 0)
+        if (IsShowing) return;
+        Prepare();
+        if (pages.Length == 0)
         {
-            Debug.LogWarning("CartoonPanelController 没有配置 pictureImages，开场漫画不会播放。", this);
-            HideImmediate();
+            Debug.LogWarning("开场缺少有效画板，已跳过。", this);
+            Hide(true);
             return;
         }
-
-        CachePictureTargetAlphas();
-        currentIndex = 0;
-        isShowing = true;
+        total = 0;
+        panelRoot.transform.SetAsLastSibling();
+        if (!panelRoot.activeSelf) panelRoot.SetActive(true);
+        group.alpha = 1;
+        group.blocksRaycasts = group.interactable = true;
         activePanel = this;
-        SetPanelVisible(true);
-        SetStartButtonVisible(false);
-        SetAllPicturesAlpha(0f);
-        LockPlayerInput();
-
-        if (transitionCoroutine != null)
+        if (disablePlayerInput) GameInput.SetModal(this, true);
+        if (controlCursor)
         {
-            StopCoroutine(transitionCoroutine);
+            savedCursor = true;
+            cursorVisible = Cursor.visible;
+            lockMode = Cursor.lockState;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
-
-        transitionCoroutine = StartCoroutine(ShowFirstPictureCoroutine());
+        Reveal(0);
     }
 
-    public void FinishAndStartGame()
+    private void Reveal(int index)
     {
-        if (!isShowing)
-        {
-            return;
-        }
+        currentIndex = index;
+        state = State.Revealing;
+        elapsed = 0;
+        SetButton(false);
+        effect?.SetPages(index == 0 ? null : pages[index - 1].sprite, pages[index].sprite);
+        Draw(0);
+    }
 
-        if (transitionCoroutine != null)
+    private void Update()
+    {
+        if (!IsShowing) return;
+        if (state == State.Reading && GameInput.InteractPressed)
         {
-            StopCoroutine(transitionCoroutine);
-            transitionCoroutine = null;
+            GameInput.ConsumeInteract();
+            if (IsOnLastPicture) FinishAndStartGame();
+            else Reveal(currentIndex + 1);
         }
-
-        StartCoroutine(FinishCoroutine());
+        float dt = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+        total += dt;
+        elapsed += dt;
+        Draw(dt);
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (!isShowing || isTransitioning || pictureImages == null || pictureImages.Length == 0)
-        {
-            return;
-        }
-
-        if (IsOnLastPicture)
-        {
-            return;
-        }
-
-        PlayNextPicture();
+        if (state == State.Reading && !IsOnLastPicture && eventData.button == PointerEventData.InputButton.Left)
+            Reveal(currentIndex + 1);
     }
 
-    private void PlayNextPicture()
+    public void FinishAndStartGame()
     {
-        if (transitionCoroutine != null)
-        {
-            StopCoroutine(transitionCoroutine);
-        }
-
-        transitionCoroutine = StartCoroutine(SwitchPictureCoroutine());
+        if (!IsShowing || state == State.Leaving) return;
+        state = State.Leaving;
+        elapsed = 0;
+        SetButton(false);
     }
 
-    private IEnumerator ShowFirstPictureCoroutine()
+    private static float Ease(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
+
+    private void Draw(float dt)
     {
-        isTransitioning = true;
-        yield return FadeImage(pictureImages[currentIndex], GetPictureTargetAlpha(currentIndex));
-
-        isTransitioning = false;
-        transitionCoroutine = null;
-
-        if (IsOnLastPicture)
+        bool first = currentIndex == 0;
+        float delay = first && effect != null ? style.firstDelay : 0;
+        float duration = style != null ? style.transition : fadeDuration;
+        float progress = state == State.Revealing ? Mathf.Clamp01((elapsed - delay) / Mathf.Max(.01f, duration)) : 1;
+        float oldAlpha = first ? 0 : (1 - Ease(progress / .54f)) * alphas[currentIndex - 1];
+        float newAlpha = Ease(first ? progress : (progress - .36f) / .64f) * alphas[currentIndex];
+        if (effect != null)
         {
-            SetStartButtonVisible(true);
+            float intro = style.intro <= 0 ? 1 : Ease(total / style.intro);
+            effect.Draw(dt, intro, progress, layered ? 0 : oldAlpha, layered ? 0 : newAlpha);
         }
+        if (layered) SetAlpha(currentIndex, Ease(progress) * alphas[currentIndex]);
+
+        if (state == State.Revealing && progress >= 1)
+        {
+            state = State.Reading;
+            SetButton(IsOnLastPicture);
+        }
+        if (state != State.Leaving) return;
+        float end = style != null ? style.exit : fadeDuration;
+        group.alpha = 1 - Ease(elapsed / Mathf.Max(.01f, end));
+        if (group.alpha <= 0) Hide(hideWhenFinished);
     }
 
-    private IEnumerator SwitchPictureCoroutine()
+    private void SetAlpha(int i, float alpha)
     {
-        isTransitioning = true;
-        SetStartButtonVisible(false);
-
-        currentIndex = Mathf.Min(currentIndex + 1, pictureImages.Length - 1);
-        SetImageAlpha(pictureImages[currentIndex], 0f);
-        yield return FadeImage(pictureImages[currentIndex], GetPictureTargetAlpha(currentIndex));
-
-        isTransitioning = false;
-        transitionCoroutine = null;
-
-        if (IsOnLastPicture)
-        {
-            SetStartButtonVisible(true);
-        }
+        var color = pages[i].color;
+        color.a = alpha;
+        pages[i].color = color;
     }
 
-    private IEnumerator FinishCoroutine()
+    private void SetButton(bool visible)
     {
-        isTransitioning = true;
-        SetStartButtonVisible(false);
-        yield return FadePanel(0f);
-
-        if (hideWhenFinished)
-        {
-            SetPanelVisible(false);
-        }
-
-        RestorePlayerInput();
-        RestoreCursor();
-        isShowing = false;
-        isTransitioning = false;
-
-        if (activePanel == this)
-        {
-            activePanel = null;
-        }
-    }
-
-    private IEnumerator FadeImage(Image image, float targetAlpha)
-    {
-        if (image == null)
-        {
-            yield break;
-        }
-
-        float startAlpha = image.color.a;
-        float duration = Mathf.Max(0.01f, fadeDuration);
-        float timer = 0f;
-
-        while (timer < duration)
-        {
-            timer += GetDeltaTime();
-            SetImageAlpha(image, Mathf.Lerp(startAlpha, targetAlpha, timer / duration));
-            yield return null;
-        }
-
-        SetImageAlpha(image, targetAlpha);
-    }
-
-    private IEnumerator FadePanel(float targetAlpha)
-    {
-        if (panelCanvasGroup == null)
-        {
-            yield break;
-        }
-
-        float startAlpha = panelCanvasGroup.alpha;
-        float duration = Mathf.Max(0.01f, fadeDuration);
-        float timer = 0f;
-
-        while (timer < duration)
-        {
-            timer += GetDeltaTime();
-            panelCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, timer / duration);
-            yield return null;
-        }
-
-        panelCanvasGroup.alpha = targetAlpha;
-    }
-
-    private void SetAllPicturesAlpha(float alpha)
-    {
-        if (pictureImages == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < pictureImages.Length; i++)
-        {
-            SetImageAlpha(pictureImages[i], alpha);
-        }
-    }
-
-    private void SetImageAlpha(Image image, float alpha)
-    {
-        if (image == null)
-        {
-            return;
-        }
-
-        Color color = image.color;
-        color.a = Mathf.Clamp01(alpha);
-        image.color = color;
-    }
-
-    private void CachePictureTargetAlphas()
-    {
-        if (pictureImages == null)
-        {
-            pictureTargetAlphas = null;
-            return;
-        }
-
-        if (pictureTargetAlphas != null && pictureTargetAlphas.Length == pictureImages.Length)
-        {
-            return;
-        }
-
-        pictureTargetAlphas = new float[pictureImages.Length];
-        for (int i = 0; i < pictureImages.Length; i++)
-        {
-            pictureTargetAlphas[i] = pictureImages[i] != null ? pictureImages[i].color.a : 1f;
-        }
-    }
-
-    private float GetPictureTargetAlpha(int index)
-    {
-        if (pictureTargetAlphas == null || index < 0 || index >= pictureTargetAlphas.Length)
-        {
-            return 1f;
-        }
-
-        return pictureTargetAlphas[index];
-    }
-
-    private void LockPlayerInput()
-    {
-        if (!disablePlayerInput)
-        {
-            return;
-        }
-
-        ResolvePlayer();
-
-        if (player == null)
-        {
-            Debug.LogWarning("CartoonPanelController 没有找到 PlayerCC，无法锁定玩家输入。", this);
-            return;
-        }
-
-        player.DisableInput();
-        player.ClearMovementLocks();
-        playerInputWasDisabledByPanel = true;
-    }
-
-    private void RestorePlayerInput()
-    {
-        if (!playerInputWasDisabledByPanel)
-        {
-            return;
-        }
-
-        if (player != null)
-        {
-            player.EnableInput();
-        }
-
-        playerInputWasDisabledByPanel = false;
-    }
-
-    private void ResolveReferences()
-    {
-        if (panelRoot == null)
-        {
-            panelRoot = gameObject;
-        }
-
-        panelCanvasGroup = panelRoot.GetComponent<CanvasGroup>();
-        if (panelCanvasGroup == null)
-        {
-            panelCanvasGroup = panelRoot.AddComponent<CanvasGroup>();
-        }
-
-        if (startGameButton == null)
-        {
-            startGameButton = panelRoot.GetComponentInChildren<Button>(true);
-        }
-
-        ResolvePlayer();
-    }
-
-    private void ResolvePlayer()
-    {
-        if (player != null && player.gameObject.activeInHierarchy)
-        {
-            return;
-        }
-
-        GameObject taggedPlayer = GameObject.FindGameObjectWithTag("Player");
-        if (taggedPlayer != null)
-        {
-            player = taggedPlayer.GetComponentInParent<PlayerCC>();
-            if (player == null)
-            {
-                player = taggedPlayer.GetComponentInChildren<PlayerCC>(true);
-            }
-        }
-
-        if (player == null)
-        {
-            player = FindObjectOfType<PlayerCC>(true);
-        }
-    }
-
-    private void SetupStartButton()
-    {
-        if (startGameButton == null)
-        {
-            return;
-        }
-
-        startGameButton.onClick.RemoveListener(FinishAndStartGame);
-        startGameButton.onClick.AddListener(FinishAndStartGame);
-        SetStartButtonVisible(false);
-    }
-
-    private void SetPanelVisible(bool visible)
-    {
-        if (panelRoot != null && !panelRoot.activeSelf && visible)
-        {
-            panelRoot.SetActive(true);
-        }
-
-        if (panelCanvasGroup != null)
-        {
-            panelCanvasGroup.alpha = visible ? 1f : 0f;
-            panelCanvasGroup.interactable = visible;
-            panelCanvasGroup.blocksRaycasts = visible;
-        }
-
-        if (panelRoot != null && !visible)
-        {
-            panelRoot.SetActive(false);
-        }
-
-        if (controlCursor && visible)
-        {
-            if (!cursorWasChangedByPanel)
-            {
-                previousCursorVisible = Cursor.visible;
-                previousCursorLockState = Cursor.lockState;
-            }
-
-            cursorWasChangedByPanel = true;
-            Cursor.visible = visible;
-            Cursor.lockState = CursorLockMode.None;
-        }
-    }
-
-    private void SetStartButtonVisible(bool visible)
-    {
-        if (startGameButton == null)
-        {
-            return;
-        }
-
-        startGameButton.gameObject.SetActive(visible);
+        if (startGameButton == null) return;
         startGameButton.interactable = visible;
+        startGameButton.gameObject.SetActive(visible);
     }
 
-    private void HideImmediate()
+    private void Hide(bool deactivate)
     {
-        isShowing = false;
-        isTransitioning = false;
-        if (activePanel == this)
-        {
-            activePanel = null;
-        }
-
-        SetStartButtonVisible(false);
-        SetPanelVisible(false);
-        RestorePlayerInput();
-        RestoreCursor();
+        Release();
+        SetButton(false);
+        group.alpha = 0;
+        group.blocksRaycasts = group.interactable = false;
+        if (layered && pages != null)
+            for (int i = 0; i < pages.Length; i++) SetAlpha(i, 0);
+        if (deactivate) panelRoot.SetActive(false);
     }
 
-    private float GetDeltaTime()
+    private void Release()
     {
-        return useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+        state = State.Hidden;
+        if (activePanel == this) activePanel = null;
+        GameInput.SetModal(this, false);
+        if (!savedCursor) return;
+        Cursor.visible = cursorVisible;
+        Cursor.lockState = lockMode;
+        savedCursor = false;
     }
 
-    private void RestoreCursor()
+    private void OnDisable()
     {
-        if (!controlCursor || !cursorWasChangedByPanel)
-        {
-            return;
-        }
+        if (IsShowing) Hide(false);
+    }
 
-        Cursor.visible = previousCursorVisible;
-        Cursor.lockState = previousCursorLockState;
-        cursorWasChangedByPanel = false;
+    private void OnDestroy()
+    {
+        Release();
+        effect?.Dispose();
     }
 }

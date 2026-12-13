@@ -1,7 +1,5 @@
 using System.Collections;
-using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
@@ -11,7 +9,19 @@ public class TriggerScenePortal : MonoBehaviour
     public int targetSceneIndex = 1;
 
 
-    [Header("转场")]
+    [Header("夜林 → 标示界 · 旋涡转场")]
+    [SerializeField, InspectorName("共用开场样式")] private CartoonStyle vortexStyle;
+    [SerializeField, Min(0), InspectorName("淡入（秒）")] private float fadeInSeconds = 3f;
+    [SerializeField, Min(0), InspectorName("完整展示（秒）")] private float holdSeconds = 5f;
+    [SerializeField, Min(0), InspectorName("淡出（秒）")] private float fadeOutSeconds = 3f;
+
+    [SerializeField, InspectorName("中央文字")]
+    private VortexSceneTransition.Caption caption = new VortexSceneTransition.Caption();
+
+    private bool UseVortex => gameObject.scene.buildIndex == 1 && targetSceneIndex == 2 &&
+                              vortexStyle != null && vortexStyle.shader != null;
+
+    [Header("其他场景转场")]
     [Tooltip("引用全局转场Canvas控制器")]
     [SerializeField] private MainMenuTransitionController transitionController;
 
@@ -39,22 +49,14 @@ public class TriggerScenePortal : MonoBehaviour
 
     private void Start()
     {
-        if (transitionController == null)
+        if (!UseVortex && transitionController == null)
         {
-            transitionController =
-                FindObjectOfType<MainMenuTransitionController>();
+            transitionController = FindObjectOfType<MainMenuTransitionController>();
+            if (transitionController == null)
+                Debug.LogWarning("没有找到 MainMenuTransitionController");
         }
 
-
-        if (transitionController == null)
-        {
-            Debug.LogWarning(
-                "没有找到 MainMenuTransitionController"
-            );
-        }
-
-
-        if(audioSource == null)
+        if (audioSource == null)
         {
             audioSource = GetComponent<AudioSource>();
         }
@@ -76,10 +78,7 @@ public class TriggerScenePortal : MonoBehaviour
         }
 
 
-        if ((Keyboard.current != null &&
-             Keyboard.current.eKey.wasPressedThisFrame)
-             ||
-             MobileInputManager.ConsumeInteractPressed())
+        if (GameInput.WorldInteractPressed())
         {
             ChangeScene();
         }
@@ -89,11 +88,7 @@ public class TriggerScenePortal : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player"))
-        {
-            return;
-        }
-
+        if (isChangingScene || !other.CompareTag("Player")) return;
 
         playerInside = true;
 
@@ -121,82 +116,43 @@ public class TriggerScenePortal : MonoBehaviour
 
     private void ChangeScene()
     {
-        if(isChangingScene)
+        if (isChangingScene || VortexSceneTransition.IsPlaying) return;
+        if (!Application.CanStreamedLevelBeLoaded(targetSceneIndex))
         {
+            Debug.LogError($"无法加载目标场景 {targetSceneIndex}，请检查 Build Settings", this);
             return;
         }
 
-
         isChangingScene = true;
-
-
+        GameInput.ConsumeInteract();
         SetPromptPanelVisible(false);
+        // 出口标识的空间音效已在循环播放，重播会在淡出前突然跳回开头。
+        if (audioSource != null && (!audioSource.loop || !audioSource.isPlaying))
+            audioSource.Play();
 
+        if (UseVortex)
+        {
+            VortexSceneTransition.Begin(vortexStyle, caption, targetSceneIndex, fadeInSeconds,
+                holdSeconds, fadeOutSeconds, SaveAndStopAudio);
+            return;
+        }
 
         StartCoroutine(ChangeSceneCoroutine());
     }
 
-
-
     private IEnumerator ChangeSceneCoroutine()
     {
-        // 播放转场
-
-        if(transitionController != null)
-        {
-            transitionController.StartTransition();
-        }
-
-
-
-        // 播放传送音效（如果有）
-
-        if(audioSource != null)
-        {
-            audioSource.Play();
-        }
-
-
-
-        yield return new WaitForSeconds(
-            sceneLoadDelay
-        );
-
-
-
-        // 保存
-
-        if(SaveManager.Instance != null)
-        {
-            SaveManager.Instance.CaptureAndSave();
-        }
-
-
-
-        // 停止全局SFX
-
-        if(AudioSFXManager.Instance != null)
-        {
-            AudioSFXManager.Instance.StopAllAudioImmediately();
-        }
-
-
-
-        // 异步加载场景
-
-        AsyncOperation asyncLoad =
-            SceneManager.LoadSceneAsync(
-                targetSceneIndex
-            );
-
-
-        while(!asyncLoad.isDone)
-        {
-            yield return null;
-        }
+        if (transitionController != null) transitionController.StartTransition();
+        yield return new WaitForSeconds(sceneLoadDelay);
+        SaveAndStopAudio();
+        yield return SceneManager.LoadSceneAsync(targetSceneIndex);
     }
 
-
+    private void SaveAndStopAudio()
+    {
+        if (SaveManager.Instance != null) SaveManager.Instance.SaveBeforeSceneChange(targetSceneIndex);
+        if (AudioSFXManager.Instance != null) AudioSFXManager.Instance.StopAllAudioImmediately();
+    }
 
     private void SetPromptPanelVisible(bool visible)
     {

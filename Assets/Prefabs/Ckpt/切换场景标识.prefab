@@ -453,6 +453,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetSceneIndex: 0
+  vortexStyle: {fileID: 11400000, guid: f4cb001a87c2448496f61bde8450e9a5, type: 2}
+  fadeInSeconds: 3
+  holdSeconds: 5
+  fadeOutSeconds: 3
+  caption:
+    text: "\u4F60\u770B\u7740\u8FD9\u5757\u8DEF\u724C\u4E0A\u7684\u7B26\u53F7\uFF0C\u611F\u5230\u81EA\u5DF1\u8D8A\u6765\u8D8A\u5C0F\u2026\u2026"
+    font: {fileID: 11400000, guid: 963813e632be4e74889a579c74a7fd5d, type: 2}
+    size: 56
+    color: {r: 1, g: 0.9686275, b: 0.9098039, a: 1}
+  transitionController: {fileID: 0}
+  sceneLoadDelay: 0.5
   promptPanel: {fileID: 0}
   audioSource: {fileID: 6622458593838274787}
 --- !u!23 &8128233819705546137

@@ -52,6 +52,16 @@ public class BoltPanelController : MonoBehaviour
 
     public int UnlockedCount => unlockedCount;
 
+    internal RectTransform BoltEnd(bool last)
+    {
+        for (int i = 0; i < slots.Length; i++)
+        {
+            var icon = slots[last ? slots.Length - 1 - i : i]?.image;
+            if (icon != null && icon.isActiveAndEnabled) return icon.rectTransform;
+        }
+        return null;
+    }
+
     public int MaxUnlockedCount =>
         Mathf.Clamp(maxUnlockedCount, 0, slots != null ? slots.Length : 0);
 

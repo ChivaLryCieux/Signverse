@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 
 public class DoorPickup : MonoBehaviour
@@ -46,7 +45,7 @@ public class DoorPickup : MonoBehaviour
 
     void OnTriggerStay(Collider other)
     {
-        if ((Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) || MobileInputManager.ConsumeInteractPressed())
+        if (GameInput.WorldInteractPressed())
         {
             
             currentPlayer.hasDoorPickup = true;
