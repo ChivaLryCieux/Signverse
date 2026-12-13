@@ -18,6 +18,7 @@ namespace Skills
         public float climbRayLength = 0.8f;
         public float rayOffsetY = -0.8f;
         public LayerMask climbableMask;
+        [Range(0f, 0.99f), Tooltip("纵轴回落至此值时停住。重新起爬需达到该值的 1.5 倍（最高 1），避免临界输入反复切换。")]
         public float inputThreshold = 0.1f;
 
         [Header("射线调试")]
@@ -70,7 +71,7 @@ namespace Skills
             if (controller.AnimationBrain != null)
             {
                 float axis = controller.GetMoveInput().y;
-                controller.AnimationBrain.ReadLadderInput(Mathf.Abs(axis) > inputThreshold ? axis : 0f, climbSpeed);
+                controller.AnimationBrain.ReadLadderInput(axis, climbSpeed, inputThreshold);
                 return;
             }
             

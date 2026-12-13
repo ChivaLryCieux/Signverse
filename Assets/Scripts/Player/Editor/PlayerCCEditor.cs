@@ -64,7 +64,7 @@ public sealed class PlayerCCEditor : Editor
             if (!ceiling.hasMultipleDifferentValues && ceiling.floatValue >= 0f)
                 EditorGUILayout.HelpBox("非负值会回退到 −0.5 m/s。", MessageType.Warning);
             if (brain == null) Field("climbExitUpInputLockDuration", "旧版上翻输入锁定 (s)", "仅旧控制器使用。");
-            else EditorGUILayout.HelpBox("梯顶脚底高度在梯子 LadderController 的 TopStandPoint 和顶部脚底 Y 偏移调整。", MessageType.Info);
+            else EditorGUILayout.HelpBox("梯顶用 LadderController 的顶端地面或 TopStandPoint。单架调顶部 Y 微调，共用的上翻匹配时间在 LadderDefaults。", MessageType.Info);
             if (brain == null && single)
                 Field("turnInputThreshold", "旧版转向阈值", "仅未挂载动作 Brain 的角色使用。");
         }

@@ -33,9 +33,6 @@ Transform:
   m_LocalScale: {x: 0.33471754, y: 0.02661, z: 1.0731667}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8160030127801300001}
-  - {fileID: 8160030127801300002}
-  - {fileID: 8160030127801300003}
   - {fileID: 5917282517445788595}
   m_Father: {fileID: 405017647037411799}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -163,6 +160,9 @@ Transform:
   m_LocalScale: {x: 1, y: 10, z: 3}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 8160030127801300001}
+  - {fileID: 8160030127801300002}
+  - {fileID: 8160030127801300003}
   - {fileID: 8963309553888608594}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -257,16 +257,9 @@ MonoBehaviour:
   BottomRung: {fileID: 8160030127801300001}
   TopRung: {fileID: 8160030127801300002}
   TopStandPoint: {fileID: 8160030127801300003}
-  BodyOffset: 0.4
+  Settings: {fileID: 11400000, guid: 141090cda2d4fad48a09ae06babbb4a8, type: 2}
   TopFootOffset: 0
-  SoleHeight: 0.068
-  HangDepth: 2.05
-  FirstStep: 0.23
   DescentOffset: {x: 0, y: 0}
-  ClearEdgeAt: 0.25
-  MaxAlignDistance: 0.65
-  BottomEntryRange: 0.35
-  TopEntryRange: 0.3
 --- !u!1 &8160030127801300011
 GameObject:
   m_ObjectHideFlags: 0

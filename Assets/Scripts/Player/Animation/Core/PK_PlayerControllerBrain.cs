@@ -222,11 +222,11 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
         SetMove(direction, Time.realtimeSinceStartupAsDouble);
     }
 
-    public void ReadLadderInput(float vertical, float speed)
+    public void ReadLadderInput(float vertical, float speed, float inputThreshold = 0.1f)
     {
         if (owner.IsDead || CC == null || !CC.enabled || presentation == null || presentation.actions == null) return;
         bool wasActive = ladder.Active;
-        ladder.ReadInput(CC, ModelRoot, IsGrounded, (int)Facing, IsTurning, vertical, speed, owner.VerticalVelocity);
+        ladder.ReadInput(CC, ModelRoot, IsGrounded, (int)Facing, IsTurning, vertical, speed, owner.VerticalVelocity, inputThreshold);
         if (!ladder.Active) return;
         if (!wasActive)
         {
@@ -235,7 +235,7 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
             CC.stepOffset = 0f;
         }
         owner.SetVerticalVelocity(0f);
-        owner.SetClimbState(true, ladder.Current == PlayerLadderMotion.Phase.Climb ? vertical : 0f);
+        owner.SetClimbState(true, ladder.ClimbInput);
     }
 
     public void CancelLadder()
@@ -248,8 +248,8 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
 
     public void SelectActions()
     {
-        if (ladder.Active && !IsActionReady(ladder.Action(presentation.actions))) CancelLadder();
-        var nextSpecial = ladder.Active ? ladder.Action(presentation.actions) : presentation.Resolve(this, owner);
+        if (ladder.Active && !IsActionReady(ladder.Action(presentation.actions, Idle))) CancelLadder();
+        var nextSpecial = ladder.Active ? ladder.Action(presentation.actions, Idle) : presentation.Resolve(this, owner);
         if (nextSpecial != null)
         {
             if (special != nextSpecial) StateMachine.ForceSetTransition(nextSpecial, true);
@@ -863,9 +863,22 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
         if (!ladder.Active)
         {
             CC.stepOffset = defaultStepOffset;
-            owner.SetClimbState(false, 0f);
-            // 只确认胶囊是否已有支撑，不再追加旧翻越位移。
-            IsGrounded = (owner.MoveLocomotion(Vector3.down * 0.003f, true) & CollisionFlags.Below) != 0;
+            if (ladder.Landed)
+            {
+                // 最后一次 Move 已确认支撑。跳过贴地和后续对位，当帧取消旧动作与待处理结束事件。
+                owner.isGrounded = IsGrounded = true;
+                owner.SetClimbState(false, 0f);
+                special = null;
+                ActualHorizontalSpeed = CurrentMoveSpeed = 0f;
+                ClearTurnRequest();
+                CancelTurnSmoothing();
+                StateMachine.SetIdleTransition(true);
+            }
+            else
+            {
+                owner.SetClimbState(false, 0f);
+                IsGrounded = (owner.MoveLocomotion(Vector3.down * 0.003f, true) & CollisionFlags.Below) != 0;
+            }
         }
         else IsGrounded = false;
         owner.isGrounded = IsGrounded;
