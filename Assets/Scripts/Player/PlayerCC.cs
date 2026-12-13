@@ -117,7 +117,7 @@ public class PlayerCC : MonoBehaviour
         return true;
     }
 
-    public void ShowCharge() => bodyPresentation?.RequestCharge();
+    public void ShowCharge(bool preferLocomotion = false) => bodyPresentation?.RequestCharge(preferLocomotion);
     public void SignalDash(bool ultra) => bodyPresentation?.RequestDash(ultra);
     public void SignalFlight() => bodyPresentation?.RequestFlight();
     public void ResetAnimation(Vector3 direction)
@@ -508,7 +508,7 @@ public class PlayerCC : MonoBehaviour
         (AnimationBrain == null || !AnimationBrain.IsVaulting);
 
     internal bool IsPathBlocked(int direction) => direction != 0 && CheckObstacles &&
-        obstacleProbe.FreeDistance(GetCharacterController(), transform, direction, 0f) <= 0f;
+        obstacleProbe.FreeDistance(GetCharacterController(), transform, direction, 0f, grounded: isGrounded) <= 0f;
 
     // Brain 完成本帧最后一次移动后提交接地。下一帧技能和动画沿用同一结果。
     private CharacterController groundSupport;
@@ -531,7 +531,10 @@ public class PlayerCC : MonoBehaviour
         }
 
         // 快跑或低帧率时分段走坡，避免单帧跨度超过贴地范围。失去支撑后不再捕获远端地面。
-        int steps = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(delta.x) / Mathf.Max(0.05f, offset)), 1, 6);
+        // 单步水平跨度还要容纳最大可走坡度带来的抬升，防止在低帧率下跨过坡脚。
+        float maxGrade = Mathf.Tan(Mathf.Min(body.slopeLimit, 85f) * Mathf.Deg2Rad);
+        float stride = Mathf.Min(body.bounds.extents.x * 0.5f, offset / Mathf.Max(1f, maxGrade));
+        int steps = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(delta.x) / Mathf.Max(0.05f, stride)), 1, 6);
         Vector3 step = delta / steps;
         float followDistance = obstacleProbe.GroundFollowSpeed * Time.deltaTime / steps;
         CollisionFlags flags = CollisionFlags.None;
@@ -575,11 +578,13 @@ public class PlayerCC : MonoBehaviour
 
         // 输入可已反向或松开，惯性、根运动和冲刺仍须按本次实际位移方向检测。
         bool stopped = false;
+        float stepRise = 0f;
         if (delta.x != 0f && CheckObstacles)
         {
             int direction = delta.x > 0f ? 1 : -1;
             float travel = Mathf.Abs(delta.x);
-            float available = obstacleProbe.FreeDistance(activeController, transform, direction, travel);
+            float available = obstacleProbe.FreeDistance(activeController, transform, direction, travel, out stepRise,
+                grounded: followGround || (isGrounded && delta.y <= 0f));
             if (available <= travel)
             {
                 delta.x = direction * available;
@@ -589,19 +594,31 @@ public class PlayerCC : MonoBehaviour
         float beforeX = activeController.transform.position.x;
         float requestedX = delta.x;
         CollisionFlags liftFlags = CollisionFlags.None;
+        bool mountingStep = followGround && !stopped && stepRise > 0f;
+        bool supportedStep = false;
         // 预先沿可行走坡面抬脚，避免临界坡度的浮点误差被 CC 当成侧撞。上方仍受胶囊碰撞限制。
-        if (followGround && !stopped && delta.x != 0f &&
+        if (followGround && !stopped && delta.x != 0f && stepRise <= 0f &&
             obstacleProbe.TryGroundDistance(activeController, transform, delta.x, 0f, out float gap, out float grade) &&
             grade * delta.x > 0f && gap < -0.001f && -gap <= obstacleProbe.GroundOffset + 0.001f)
+            stepRise = -gap;
+        if (followGround && !stopped && stepRise > 0f)
         {
-            liftFlags = activeController.Move(Vector3.up * (-gap + 0.002f));
+            float rise = mountingStep ? Mathf.Min(stepRise, Mathf.Abs(delta.x) * 1.5f) : stepRise;
+            liftFlags = activeController.Move(Vector3.up * (rise + 0.002f));
             if (!activeController.enabled || IsDead) return CollisionFlags.None;
             // 上坡把水平推进和向下压地分开，避免一次斜向 Move 在坡度上限被当成撞墙。
             liftFlags |= activeController.Move(Vector3.right * delta.x);
             if (!activeController.enabled || IsDead) return CollisionFlags.None;
             delta.x = 0f;
+            // 只有脚下还有真实支撑时才保留预抬高度，碰顶、侧撞和悬空仍正常执行重力。
+            if (mountingStep && (liftFlags & (CollisionFlags.Above | CollisionFlags.Sides)) == 0 &&
+                obstacleProbe.TryGroundDistance(activeController, transform, 0f, obstacleProbe.GroundOffset, out _, out _))
+            {
+                supportedStep = true;
+            }
         }
-        CollisionFlags moveFlags = activeController.Move(delta) | (liftFlags & ~CollisionFlags.Below);
+        CollisionFlags moveFlags = supportedStep ? liftFlags | CollisionFlags.Below :
+            activeController.Move(delta) | (liftFlags & ~CollisionFlags.Below);
         if (stopped) moveFlags |= CollisionFlags.Sides;
         // 同帧技能位移和 Brain 的重力位移可能分别调用 Move。逐次核算，避免把挤出量算作惯性。
         if (AnimationBrain != null && (moveFlags & CollisionFlags.Sides) == 0)

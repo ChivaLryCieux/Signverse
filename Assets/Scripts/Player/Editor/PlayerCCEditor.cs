@@ -40,11 +40,14 @@ public sealed class PlayerCCEditor : Editor
         {
             var probe = serializedObject.FindProperty("obstacleProbe");
             if (single && player.GetCharacterController() is CharacterController body)
-                EditorGUILayout.LabelField($"Character Controller  ·  坡度上限 {body.slopeLimit:0.#}°  ·  台阶上限 {body.stepOffset:0.##} m",
+                EditorGUILayout.LabelField($"Character Controller  ·  坡度上限 {body.slopeLimit:0.#}°  ·  CC 原生台阶 {body.stepOffset:0.##} m",
                     EditorStyles.wordWrappedMiniLabel);
-            EditorGUILayout.PropertyField(probe.FindPropertyRelative(nameof(PlayerObstacleProbe.GroundOffset)));
+            var offset = probe.FindPropertyRelative(nameof(PlayerObstacleProbe.GroundOffset));
+            EditorGUILayout.PropertyField(offset);
+            if (single && offset.prefabOverride)
+                EditorGUILayout.HelpBox("地面 Offset 已由当前实例覆盖。要统一各关卡，请在玩家 Prefab 中调整，并还原实例上的这个字段。", MessageType.Info);
             EditorGUILayout.PropertyField(probe.FindPropertyRelative(nameof(PlayerObstacleProbe.GroundFollowSpeed)));
-            EditorGUILayout.LabelField("小落差误播掉落时增大 Offset。下坡悬脚时提高下贴速度。坡度上限在 Character Controller 的 Slope Limit 调整。",
+            EditorGUILayout.LabelField("腰、头被挡先停。脚前小台阶由地面 Offset 控制，连续坡面按左右行走方向与 Slope Limit 比较。下坡悬脚时提高下贴速度。",
                 EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.Space(4);
             foreach (var key in ProbeFields)
@@ -56,7 +59,7 @@ public sealed class PlayerCCEditor : Editor
                 EditorGUILayout.PropertyField(probe.FindPropertyRelative(key));
             if (Application.isPlaying)
                 EditorGUILayout.PropertyField(probe.FindPropertyRelative(nameof(PlayerObstacleProbe.PreviewAtRest)));
-            EditorGUILayout.HelpBox("紫色胶囊扫掠，蓝色预抬球扫，青色脚下支撑。浅色为起点，亮色为最大范围。橙色空心圈是理论切点。红点为阻挡，绿点为支撑，黄箭头为命中法线。\n编辑时预览静态范围。运行时默认仅显示实际执行的查询，提前拦停后会跳过后续检测。", MessageType.None);
+            EditorGUILayout.HelpBox("紫色胶囊扫掠，蓝色预抬球扫，青色脚下支撑和台阶抬升。浅色为起点，亮色为最大范围。橙色空心圈是理论切点。红点为阻挡，绿点为支撑，黄箭头为命中法线。\n编辑时预览静态范围。运行时默认仅显示实际执行的查询，提前拦停后会跳过后续检测。", MessageType.None);
         }
         if (Section(ref advancedOpen, "碰顶与翻越"))
         {

@@ -49,7 +49,10 @@ namespace Skills
 
             if (controller.IsJumpPressed())
             {
-                controller.ShowCharge();
+                bool standardMove = controller.UsesEquippedSkillLoadout
+                    ? controller.HasEquippedSkill<Skill10StdMove>()
+                    : controller.HasUnlockedSkill<Skill10StdMove>();
+                controller.ShowCharge(preferLocomotion: standardMove);
                 ThrustHeight = Mathf.Min(maxThrustHeight, ThrustHeight + accumulateThrustSpeed * Time.deltaTime);
                 return;
             }

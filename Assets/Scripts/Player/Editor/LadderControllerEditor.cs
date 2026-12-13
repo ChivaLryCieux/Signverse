@@ -23,14 +23,16 @@ public sealed class LadderControllerEditor : Editor
             using (new EditorGUI.DisabledScope(Application.isPlaying || EditorUtility.IsPersistent(ladder)))
             {
                 int count = Mathf.Clamp(EditorGUILayout.DelayedIntField("梯子段数 (回车确认)", ladder.SegmentCount), 2, 200);
-                EditorGUILayout.LabelField($"每段 {SegmentHeight:F1} m，当前总长 {ladder.SegmentCount * SegmentHeight:F1} m");
+                float step = ladder.Segments.TransformVector(Vector3.down * SegmentHeight).magnitude;
+                EditorGUILayout.LabelField($"每段 {step:F3} m，当前总长 {ladder.SegmentCount * step:F3} m");
                 if (count != ladder.SegmentCount || GUILayout.Button("重新排列梯段与入口"))
                     Rebuild(ladder, count);
             }
-            EditorGUILayout.HelpBox("在场景或 Prefab 模式改段数。顶端放平台边缘，沿世界 Y 轴旋转 180° 可换边。保持根缩放为 1。入口与 Segments 下的模型由工具维护。", MessageType.Info);
-            if (Mathf.Abs(ladder.transform.right.x) < 0.9999f || ladder.transform.up.y < 0.9999f ||
-                ladder.transform.lossyScale != Vector3.one)
-                EditorGUILayout.HelpBox("分段梯需竖直放置，避免父级缩放或倾斜导致入口偏移。", MessageType.Warning);
+            EditorGUILayout.HelpBox("顶端放平台边缘，先用段数接近目标高度，再微调根节点 Scale Y。跨距由上下地面决定。Y 轴可偏转 −10° 到 −20°。TopStandPoint 或顶面标记应在平台内侧。", MessageType.Info);
+            Vector3 scale = ladder.transform.lossyScale;
+            if (ladder.transform.up.y < 0.9999f || !Mathf.Approximately(scale.x, 1f) ||
+                !Mathf.Approximately(scale.z, 1f) || scale.y <= 0f)
+                EditorGUILayout.HelpBox("保持根节点竖直、X 和 Z 缩放为 1、Y 缩放为正，避免入口偏移。", MessageType.Warning);
         }
         else EditorGUILayout.HelpBox("关卡原有手摆梯面和独立模型。新增可调段数的梯子请拖入 Prefabs/Ladder。", MessageType.Info);
 

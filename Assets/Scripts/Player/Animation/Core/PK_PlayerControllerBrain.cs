@@ -26,6 +26,7 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
     private bool CanRun => MoveSpeed > 0f;
     private bool moveBlocked;
     private bool CanAdvance => CanRun && !moveBlocked;
+    internal bool HasGroundMoveInput => IsGrounded && CanAdvance && MoveInput != 0;
 
     [Header("地面动画配置")]
     public PK_GroundedAnimationSetSO NormalAnimations;
@@ -655,7 +656,7 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
     {
         // 只清除阻挡轴向运动的墙面分量；可行走坡面不当作撞墙。
         if (Posture != PK_PlayerPosture.Airborne ||
-            hit.normal.y >= Mathf.Cos(CC.slopeLimit * Mathf.Deg2Rad)) return;
+            PlayerObstacleProbe.Walkable(hit.normal, PlayerObstacleProbe.WalkableY(CC))) return;
         if (Vector3.Dot(hit.normal, WorldMoveAxis * airHorizontalSpeed) < -0.001f)
             horizontalBlocked = true;
     }

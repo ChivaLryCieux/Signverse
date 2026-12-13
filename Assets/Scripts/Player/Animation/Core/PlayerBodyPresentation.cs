@@ -13,6 +13,7 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
     [SerializeField, Min(0f)] private float longPressThreshold = 0.15f;
     private int dashFrame = -1, chargeFrame = -1, flightFrame = -1;
     private bool ultraDash, dashPlaying, flightPlaying, chargeSound, vaultRoot, vaultGravity, finishedVault;
+    private bool preferLocomotionDuringCharge;
     private float chargeTime, previousHandProgress;
     private Transform handTarget;
     private AnimancerLayer chargeLayer;
@@ -23,7 +24,11 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
 
     public void RequestDash(bool ultra) { dashFrame = Time.frameCount; ultraDash = ultra; }
     public void RequestFlight() => flightFrame = Time.frameCount;
-    public void RequestCharge() => chargeFrame = Time.frameCount;
+    public void RequestCharge(bool preferLocomotion = false)
+    {
+        chargeFrame = Time.frameCount;
+        preferLocomotionDuringCharge = preferLocomotion;
+    }
     public void SetHandTarget(Transform target) => handTarget = target;
 
     private void Awake() => owner = GetComponent<PlayerCC>();
@@ -100,9 +105,11 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
             chargeLayer.Play(actions.Charge).NormalizedTime = 0f;
             chargeLayer.Weight = weight;
         }
-        float target = charging ? Mathf.Clamp01(chargeTime / maxChargeAnimTime) : 0f;
-        chargeLayer.Weight = Mathf.MoveTowards(chargeLayer.Weight, target,
-            Time.deltaTime / (charging ? maxChargeAnimTime : chargeReleaseReturnTime));
+        // 只淡出覆盖层，让底层起跑、跑步和转身继续播放。蓄力计时和音效不随移动重置。
+        bool showPose = charging && !(preferLocomotionDuringCharge && brain.HasGroundMoveInput);
+        float target = showPose ? Mathf.Clamp01(chargeTime / maxChargeAnimTime) : 0f;
+        float blendTime = charging && !preferLocomotionDuringCharge ? maxChargeAnimTime : chargeReleaseReturnTime;
+        chargeLayer.Weight = Mathf.MoveTowards(chargeLayer.Weight, target, Time.deltaTime / blendTime);
     }
 
     // Existing vault clip's events. Root motion is always extracted by the relay.

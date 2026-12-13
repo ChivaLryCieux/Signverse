@@ -17,7 +17,7 @@ public sealed class PlayerObstacleProbe
     [Range(0f, 1f), InspectorName("头部高度比例")] public float Head = 0.9f;
     [Range(0f, 1f), InspectorName("腰部高度比例")] public float Waist = 0.5f;
     [Range(0f, 1f), InspectorName("膝部高度比例")] public float Knee = 0.25f;
-    [Range(0f, 0.4f), InspectorName("地面 Offset (m)"), Tooltip("允许跨越的地表高差。向上还受 CharacterController 的 Step Offset 限制。0 关闭辅助贴地。")]
+    [Range(0f, 0.4f), InspectorName("地面 Offset (m)"), Tooltip("地面行走时可辅助迈过的台阶高度和下贴范围。连续坡面按移动平面内的坡度判定。0 关闭辅助贴地。")]
     public float GroundOffset = 0.18f;
     [Min(0.1f), InspectorName("下贴速度 (m/s)"), Tooltip("小落差的下贴速度。连续下坡还会根据实际前进距离跟随坡面。")]
     public float GroundFollowSpeed = 4f;
@@ -36,10 +36,17 @@ public sealed class PlayerObstacleProbe
     // 留出极小容差，避免停在射线端点时因浮点误差反复起跑。
     private const float ContactTolerance = 0.001f;
     private const float NormalTolerance = 0.0001f;
-    [NonSerialized] private RaycastHit[] hits;
+    [NonSerialized] private RaycastHit[] hits, surfaceHits;
 
-    public float FreeDistance(CharacterController controller, Transform owner, int direction, float travel, bool draw = false)
+    public float FreeDistance(CharacterController controller, Transform owner, int direction, float travel, bool draw = false, bool grounded = false)
     {
+        return FreeDistance(controller, owner, direction, travel, out _, draw, grounded);
+    }
+
+    public float FreeDistance(CharacterController controller, Transform owner, int direction, float travel,
+        out float stepRise, bool draw = false, bool grounded = false)
+    {
+        stepRise = 0f;
         if (direction == 0 || controller == null || !controller.enabled || !controller.gameObject.activeInHierarchy)
             return float.PositiveInfinity;
 
@@ -56,7 +63,57 @@ public sealed class PlayerObstacleProbe
         float nearest = float.PositiveInfinity;
         hits ??= new RaycastHit[8];
         // 第四条从允许迈过的高度探向坡脚。只看膝盖时，胶囊可能先撞上坡面。
-        float step = Mathf.Min(GroundOffset, controller.stepOffset);
+        float step = grounded ? GroundOffset : Mathf.Min(GroundOffset, controller.stepOffset);
+        float footY = bounds.min.y - controller.skinWidth;
+        float waistY = bounds.min.y + bounds.size.y * Waist;
+        // 略向下倾的板边也可以迈过，排除明显朝下的底面，再检查实际台面高度。
+        // 斜坡上的接缝以接缝前的可行走坡面为基准，不能用远处膝盖射线直接判墙。
+        bool CanStepPast(RaycastHit hit, out float rise)
+        {
+            rise = 0f;
+            if (!grounded || step <= 0f || hit.point.y >= waistY || hit.normal.y < -0.25f)
+                return false;
+            float baseY = footY;
+            if (hit.point.y > footY + step + ContactTolerance)
+            {
+                if (!SurfaceAt(hit.point - forward * 0.015f, out var approach) ||
+                    !Walkable(approach.normal, walkableY) || approach.point.y <= footY ||
+                    approach.point.y > footY + step + ContactTolerance ||
+                    approach.normal.x * direction >= -ContactTolerance) return false;
+                baseY = approach.point.y;
+            }
+            if (hit.point.y > baseY + step + ContactTolerance) return false;
+            // 倒角本身可以很陡。找附近的可站立顶面；持续上升到阈值以外的面仍按陡坡处理。
+            for (int i = 0; i <= 3; i++)
+            {
+                float inset = i == 0 ? 0.015f : bounds.extents.x * 0.5f * i;
+                if (!SurfaceAt(hit.point + forward * inset, out var topHit) ||
+                    topHit.point.y < hit.point.y - ContactTolerance ||
+                    topHit.point.y > baseY + step + ContactTolerance) return false;
+                if (!Walkable(topHit.normal, walkableY)) continue;
+                rise = topHit.point.y - footY;
+                return true;
+            }
+            return false;
+        }
+
+        bool SurfaceAt(Vector3 point, out RaycastHit surface)
+        {
+            point.y = waistY;
+            surfaceHits ??= new RaycastHit[4];
+            int count;
+            while ((count = scene.Raycast(point, Vector3.down, surfaceHits, waistY - footY + ContactTolerance,
+                       Layers, QueryTriggerInteraction.Ignore)) == surfaceHits.Length)
+                Array.Resize(ref surfaceHits, surfaceHits.Length * 2);
+            surface = default;
+            for (int i = 0; i < count; i++)
+            {
+                var h = surfaceHits[i];
+                if (Ignore(controller, owner, h.collider) || (surface.collider && h.distance >= surface.distance)) continue;
+                surface = h;
+            }
+            return surface.collider != null;
+        }
         // 台阶探测线可能高过胶囊与临界坡面的切点。沿切点补查斜面，跳过可迈过的竖直台阶边。
         float tangentHeight = Mathf.Max(0.01f, outerRadius * (1f - walkableY));
         float tangentReach = outerRadius * Mathf.Sqrt(1f - walkableY * walkableY) + Clearance;
@@ -69,7 +126,7 @@ public sealed class PlayerObstacleProbe
             float height = i == 0 ? Head : i == 1 ? Waist : Knee;
             Vector3 origin = bounds.center;
             origin.y = i < 3 ? bounds.min.y + bounds.size.y * height
-                : bounds.min.y - controller.skinWidth + (slopeOnly ? tangentHeight : step + 0.01f);
+                : bounds.min.y - controller.skinWidth + (slopeOnly ? tangentHeight : step + (grounded ? ContactTolerance : 0.01f));
             int count;
             while ((count = scene.Raycast(origin, forward, hits, rayLength, Layers, QueryTriggerInteraction.Ignore)) == hits.Length)
                 Array.Resize(ref hits, hits.Length * 2);
@@ -78,8 +135,8 @@ public sealed class PlayerObstacleProbe
             for (int j = 0; j < count; j++)
             {
                 var hit = hits[j];
-                if (hit.normal.y >= walkableY || (slopeOnly && hit.normal.y <= ContactTolerance) ||
-                    Ignore(controller, owner, hit.collider))
+                if (Walkable(hit.normal, walkableY) || (slopeOnly && hit.normal.y <= ContactTolerance) ||
+                    Ignore(controller, owner, hit.collider) || (i >= 2 && CanStepPast(hit, out _)))
                     continue;
                 if (closest < 0 || hit.distance < hits[closest].distance) closest = j;
             }
@@ -106,18 +163,72 @@ public sealed class PlayerObstacleProbe
         for (int i = 0; i < contacts; i++)
         {
             var hit = hits[i];
-            if (hit.distance <= 0f || hit.normal.y >= walkableY || hit.normal.x * direction >= -ContactTolerance ||
-                Ignore(controller, owner, hit.collider)) continue;
+            if (hit.distance <= 0f || Walkable(hit.normal, walkableY) || hit.normal.x * direction >= -ContactTolerance ||
+                Ignore(controller, owner, hit.collider) || CanStepPast(hit, out _)) continue;
             if (capsuleHit < 0 || hit.distance < hits[capsuleHit].distance) capsuleHit = i;
         }
         if (capsuleHit >= 0) nearest = Mathf.Min(nearest, radius + hits[capsuleHit].distance);
 #if UNITY_EDITOR
         Record(controller, Shape.Capsule, bottom, top, radius, forward * (length - radius), capsuleHit);
 #endif
-        return nearest <= reach + ContactTolerance ? 0f : nearest - reach;
+        float available = nearest <= reach + ContactTolerance ? 0f : nearest - reach;
+        // 身体已确认畅通，再探低于坡脚射线的台阶。落脚点必须在高度阈值内。
+        if (grounded && travel > 0f && available > travel && step > 0.01f)
+        {
+            Vector3 toe = bounds.center;
+            toe.y = footY + 0.01f;
+            float distance = outerRadius + travel + Mathf.Min(step, radius);
+#if UNITY_EDITOR
+            int stepHit = -1;
+            float height = 0f;
+#endif
+            int count;
+            while ((count = scene.Raycast(toe, forward, hits, distance, Layers, QueryTriggerInteraction.Ignore)) == hits.Length)
+                Array.Resize(ref hits, hits.Length * 2);
+            // 格栅、悬空薄板的下沿可能高于脚尖。先从上方找落脚面，再从板面下方探同一碰撞体的前沿。
+            // 只补充近竖直的边，连续坡面仍走坡度检测。上面的扩容循环保证 hits 至少有一个空位。
+            if (SurfaceAt(toe + forward * distance, out var landing) &&
+                Walkable(landing.normal, walkableY) && landing.point.y > toe.y + ContactTolerance &&
+                landing.point.y <= footY + step + ContactTolerance)
+            {
+                Vector3 edgeOrigin = toe;
+                edgeOrigin.y = landing.point.y - 0.01f;
+                if (landing.collider.Raycast(new Ray(edgeOrigin, forward), out var edge, distance) &&
+                    Mathf.Abs(edge.normal.y) < 0.25f && edge.normal.x * direction < -ContactTolerance)
+                    hits[count++] = edge;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.distance > distance || Walkable(hit.normal, walkableY) ||
+                    Ignore(controller, owner, hit.collider) || !CanStepPast(hit, out float rise)) continue;
+                distance = hit.distance;
+#if UNITY_EDITOR
+                stepHit = i;
+                height = rise;
+#endif
+                // 抬升持续到脚底接近台沿。若在胶囊外沿刚碰到板时就抬完，下一帧下贴会把人拉回低处。
+                float remaining = distance - radius * 0.45f;
+                stepRise = rise * Mathf.Clamp01(travel / Mathf.Max(travel, remaining));
+            }
+#if UNITY_EDITOR
+            if (stepHit >= 0)
+                Record(controller, Shape.Step, toe, toe + Vector3.up * height, 0f, forward * distance, stepHit);
+#endif
+        }
+        return available;
     }
 
-    private static float WalkableY(CharacterController controller) =>
+    // 角色锁在世界 XY 平面，Z 向侧倾不计入沿 X 行走的坡度。近乎竖直的侧壁不作支撑。
+    internal static bool Walkable(Vector3 normal, float minY)
+    {
+        // 投影长度小于 0.5 时，面法线离 Z 轴不到 30°，不能靠它托住角色。
+        float xySquared = normal.x * normal.x + normal.y * normal.y;
+        return normal.y > ContactTolerance && xySquared >= 0.25f &&
+               normal.y * normal.y >= xySquared * minY * minY;
+    }
+
+    internal static float WalkableY(CharacterController controller) =>
         Mathf.Max(ContactTolerance, Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad) - NormalTolerance);
 
     // 斜向碰撞会暂时把胶囊挤出 Z=0。所有探测使用 LateUpdate 最终所在的平面，保留胶囊中心偏移。
@@ -159,7 +270,7 @@ public sealed class PlayerObstacleProbe
         for (int i = 0; i < count; i++)
         {
             var hit = hits[i];
-            if (hit.distance <= 0f || hit.normal.y < walkableY || Ignore(controller, owner, hit.collider))
+            if (hit.distance <= 0f || !Walkable(hit.normal, walkableY) || Ignore(controller, owner, hit.collider))
                 continue;
             if (hit.distance - lift >= distance) continue;
             distance = hit.distance - lift;
@@ -177,7 +288,7 @@ public sealed class PlayerObstacleProbe
 
 #if UNITY_EDITOR
     // 保存物理查询时的世界坐标。下一次检测会复用 hits，绘制时不能再读该数组。
-    private enum Shape { Ray, Tangent, Capsule, Rise, Support }
+    private enum Shape { Ray, Tangent, Capsule, Rise, Support, Step }
     private struct Sample
     {
         public Shape Kind;
@@ -230,7 +341,7 @@ public sealed class PlayerObstacleProbe
             try
             {
                 // 预览才会跳过射线的提前返回，显示整套静态范围。
-                if (DrawRays || DrawTangent || DrawCapsule) FreeDistance(body, owner, direction, 0f, true);
+                if (DrawRays || DrawTangent || DrawCapsule) FreeDistance(body, owner, direction, 0f, true, true);
                 if (DrawGround) TryGroundDistance(body, owner, 0f, GroundOffset, out _, out _);
             }
             finally { previewing = false; }
@@ -245,9 +356,31 @@ public sealed class PlayerObstacleProbe
             // 命中标记最后绘制，避免被后续子步的线框盖住。
             foreach (var sample in samples)
                 if (Visible(sample.Kind)) DrawRange(sample);
-            if (DrawHits || DrawNormals)
-                foreach (var sample in samples)
-                    if (Visible(sample.Kind) && sample.Hit.normal.sqrMagnitude > 0f) DrawContact(sample);
+            if (!DrawHits && !DrawNormals) return;
+            bool labeled = false;
+            foreach (var sample in samples)
+            {
+                if (!Visible(sample.Kind) || sample.Hit.normal.sqrMagnitude == 0f) continue;
+                if (sample.Kind == Shape.Step)
+                {
+                    if (!labeled && DrawHits)
+                    {
+                        Handles.Label(sample.Hit.point + Vector3.up * 0.32f,
+                            $"台阶剩余高差 {sample.Top.y - sample.Start.y:F2} m / 上限 {GroundOffset:F2} m");
+                        labeled = true;
+                    }
+                    continue;
+                }
+                DrawContact(sample);
+                // 同一帧的输入预判和移动子步可能反复命中同一坡面，只显示一次。
+                if (labeled || !DrawHits || !DrawNormals || sample.Kind == Shape.Support ||
+                    sample.Kind == Shape.Rise || !sample.Hit.collider) continue;
+                var normal = sample.Hit.normal;
+                float angle = Mathf.Atan2(Mathf.Abs(normal.x), normal.y) * Mathf.Rad2Deg;
+                Handles.Label(sample.Hit.point + Vector3.up * 0.32f,
+                    $"{sample.Hit.collider.name}  行走坡度 {angle:F1}° / 上限 {body.slopeLimit:0.#}°");
+                labeled = true;
+            }
         }
     }
 
@@ -257,12 +390,20 @@ public sealed class PlayerObstacleProbe
         Shape.Tangent => DrawTangent,
         Shape.Capsule => DrawCapsule,
         Shape.Rise => DrawRise,
+        Shape.Step => DrawRise,
         _ => DrawGround
     };
 
     private static void DrawRange(Sample s)
     {
         Vector3 end = s.Start + s.Sweep;
+        if (s.Kind == Shape.Step)
+        {
+            Handles.color = Color.cyan;
+            Handles.DrawLine(s.Start, end, 2f);
+            Handles.DrawLine(end, s.Top + s.Sweep, 2f);
+            return;
+        }
         if (s.Kind == Shape.Ray || s.Kind == Shape.Tangent)
         {
             Color tint = s.Kind == Shape.Tangent ? new Color(1f, 0.65f, 0.12f) : Color.green;

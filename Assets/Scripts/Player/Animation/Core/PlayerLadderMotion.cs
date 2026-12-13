@@ -57,8 +57,15 @@ internal sealed class PlayerLadderMotion
             Phase next;
             if (input < 0f)
             {
-                if (!grounded || !item.InsideEntry(foot, true)) continue;
-                dx = Mathf.Abs(foot.x - item.Stand.x);
+                if (!grounded) continue;
+                // 胶囊中心能越过平台边缘。仅朝悬空侧按脚底与入口的重叠判定，
+                // 仍从真实脚位开始翻身，不能把人吸回站点。
+                var contact = foot;
+                float standX = item.Stand.x;
+                if ((foot.x - standX) * item.Inward < 0f)
+                    contact.x = Mathf.MoveTowards(foot.x, standX, body.bounds.extents.x);
+                if (!item.InsideEntry(contact, true)) continue;
+                dx = Mathf.Abs(foot.x - standX);
                 next = facing == -item.Inward && model.forward.x * -item.Inward >= 0.94f
                     ? Phase.TopIn : Phase.TopTurn;
             }
@@ -80,7 +87,8 @@ internal sealed class PlayerLadderMotion
                 }
                 dx = Mathf.Abs(foot.x - item.Rail(foot.y).x);
             }
-            if (dx > item.Settings.MaxAlignDistance) continue;
+            // 顶部已用入口盒限制脚底接触点，不能再次用胶囊中心裁掉边缘。
+            if (input > 0f && dx > item.Settings.MaxAlignDistance) continue;
             // 新旧入口重合时优先实体分段梯，避免同一位置按 S 时随机切换梯面。
             if (entry != Phase.None)
             {
