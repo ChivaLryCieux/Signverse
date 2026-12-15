@@ -213,6 +213,7 @@ public class PickupUISlotView : MonoBehaviour,
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (!HasInteractiveItem) return;
+        SVAudio.Play(SVCue.Hover);
         hovering = true;
         ApplyVisual();
     }
@@ -384,6 +385,6 @@ public class PickupUISlotView : MonoBehaviour,
             return;
         }
 
-        audioSource.PlayOneShot(clip);
+        SVAudio.Clip(clip, SVBus.Interface);
     }
 }

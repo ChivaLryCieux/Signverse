@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 300ae425733a56034bb9eea36ede71d4, type: 3}
+  m_Name: StepOther
+  m_EditorClassIdentifier:
+  clip: {fileID: 8300000, guid: 22228af5babedf34d8d8eae4bf77c343, type: 3}
+  variants:
+  - {fileID: 8300000, guid: 045e68175359c804193745ec8799f8da, type: 3}
+  - {fileID: 8300000, guid: c4409a0ee7722a14aaf8d5c206524412, type: 3}
+  - {fileID: 8300000, guid: 88c2d23ed877bea4ead104d3aeef2a3a, type: 3}
+  - {fileID: 8300000, guid: 48a1630d8991d3449ae161f2ffa9f79f, type: 3}
+  avoidRepeat: 1
+  volume: 1
+  pitch: 1
+  randomPitch: 1
+  pitchRange: {x: 0.95, y: 1.05}
+  output: {fileID: 24300016, guid: a5db673d6a226510aa137d0f0416eb00, type: 2}
+  loop: 0
+  priority: 128
+  spatialBlend: 0
+  minDistance: 5
+  maxDistance: 32
+  maxInstances: 4
+  cooldown: 0.04
+  note: "主素材和候选已逐条校准。整组用 Volume，单条用脚步逐条校准。"
+  stepTrims:
+  - clip: {fileID: 8300000, guid: 22228af5babedf34d8d8eae4bf77c343, type: 3}
+    decibels: -10.67
+  - clip: {fileID: 8300000, guid: 045e68175359c804193745ec8799f8da, type: 3}
+    decibels: -2.95
+  - clip: {fileID: 8300000, guid: c4409a0ee7722a14aaf8d5c206524412, type: 3}
+    decibels: -10.13
+  - clip: {fileID: 8300000, guid: 88c2d23ed877bea4ead104d3aeef2a3a, type: 3}
+    decibels: -0.36
+  - clip: {fileID: 8300000, guid: 48a1630d8991d3449ae161f2ffa9f79f, type: 3}
+    decibels: -7.66

@@ -59,7 +59,7 @@ public class NewGameEffectController : MonoBehaviour
         {
             foreach (var clip in newGameSFX)
             {
-                audioSource.PlayOneShot(clip);
+                SVAudio.Clip(clip, SVBus.Cartoon);
             }
         }
     }

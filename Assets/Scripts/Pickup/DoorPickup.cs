@@ -57,7 +57,7 @@ public class DoorPickup : MonoBehaviour
             }
 
             SetPromptPanelVisible(false);
-            AudioSFXManager.Instance.PlaySFX(doorCardAchieved , volume);
+            SVAudio.Clip(doorCardAchieved, SVBus.Pickup, transform, volume);
 
 
             gameObject.SetActive(false);

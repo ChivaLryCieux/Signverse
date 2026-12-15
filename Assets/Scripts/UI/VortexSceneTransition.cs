@@ -13,7 +13,7 @@ public sealed class VortexSceneTransition : MonoBehaviour
     private CartoonBackdrop backdrop;
     private CanvasGroup group;
     private AsyncOperation loading;
-    private float initialVolume;
+    private SVAudio.Handle vortex;
 
     [System.Serializable]
     public sealed class Caption
@@ -48,7 +48,7 @@ public sealed class VortexSceneTransition : MonoBehaviour
     }
 
     internal static void Begin(CartoonStyle style, Caption caption, int destination, float fadeIn,
-        float hold, float fadeOut, System.Action beforeLoad)
+        float hold, float fadeOut, System.Action beforeLoad, SoundDataSO vortexSound)
     {
         if (IsPlaying) return;
         var root = new GameObject("夜林 → 标示界 · 旋涡", typeof(Canvas),
@@ -71,7 +71,11 @@ public sealed class VortexSceneTransition : MonoBehaviour
 
         active = root.AddComponent<VortexSceneTransition>();
         active.group = root.GetComponent<CanvasGroup>();
-        active.initialVolume = AudioListener.volume;
+        if (SVAudio.Instance)
+        {
+            SVAudio.Instance.SetTransition(true);
+            active.vortex = SVAudio.Play(vortexSound ? vortexSound : SVAudio.Sound(SVCue.Vortex), null, 0f);
+        }
         active.SetCoverage(0f);
         // 同一个 CanvasGroup 控制背景与文字，跨场景只创建一次。
         caption?.Create(root.transform);
@@ -122,8 +126,8 @@ public sealed class VortexSceneTransition : MonoBehaviour
     private void SetCoverage(float opacity)
     {
         group.alpha = opacity;
-        // 统一衰减场景环境声、空间音源和跨场景音效，保留每个音源自己的音量逻辑。
-        AudioListener.volume = initialVolume * (1f - opacity);
+        if (SVAudio.Instance) SVAudio.Instance.SetCoverage(opacity);
+        vortex.Gain(opacity);
     }
 
     private void OnDestroy()
@@ -134,7 +138,8 @@ public sealed class VortexSceneTransition : MonoBehaviour
         if (active == this)
         {
             // 即使转场中途被销毁，也不能把静音留给后续场景。
-            AudioListener.volume = initialVolume;
+            vortex.Stop();
+            if (SVAudio.Instance) SVAudio.Instance.SetTransition(false);
             active = null;
         }
     }

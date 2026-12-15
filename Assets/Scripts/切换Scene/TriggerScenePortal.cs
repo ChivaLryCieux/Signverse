@@ -18,6 +18,9 @@ public class TriggerScenePortal : MonoBehaviour
     [SerializeField, InspectorName("中央文字")]
     private VortexSceneTransition.Caption caption = new VortexSceneTransition.Caption();
 
+    [SerializeField, InspectorName("旋涡音效 SO"), Tooltip("使用 Transition 输出，与旋涡同步。留空使用演出表。")]
+    private SoundDataSO vortexSound;
+
     private bool UseVortex => gameObject.scene.buildIndex == 1 && targetSceneIndex == 2 &&
                               vortexStyle != null && vortexStyle.shader != null;
 
@@ -133,7 +136,7 @@ public class TriggerScenePortal : MonoBehaviour
         if (UseVortex)
         {
             VortexSceneTransition.Begin(vortexStyle, caption, targetSceneIndex, fadeInSeconds,
-                holdSeconds, fadeOutSeconds, SaveAndStopAudio);
+                holdSeconds, fadeOutSeconds, SaveAndStopAudio, vortexSound);
             return;
         }
 
@@ -151,7 +154,7 @@ public class TriggerScenePortal : MonoBehaviour
     private void SaveAndStopAudio()
     {
         if (SaveManager.Instance != null) SaveManager.Instance.SaveBeforeSceneChange(targetSceneIndex);
-        if (AudioSFXManager.Instance != null) AudioSFXManager.Instance.StopAllAudioImmediately();
+        if (SVAudio.Instance) SVAudio.Instance.StopMusic(0);
     }
 
     private void SetPromptPanelVisible(bool visible)

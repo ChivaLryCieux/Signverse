@@ -90,6 +90,7 @@ public class VolumeClickEffect : MonoBehaviour
 
     private void Update()
     {
+        if (SVVolumePanel.BlocksMenu) return;
         bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
 
 
@@ -183,7 +184,7 @@ public class VolumeClickEffect : MonoBehaviour
             {
                 if (clip != null)
                 {
-                    audioSource.PlayOneShot(clip);
+                    SVAudio.Clip(clip, SVBus.Cartoon);
                 }
             }
         }

@@ -58,6 +58,7 @@ public class MainMenuScenePortal : MonoBehaviour
         }
 
         // 鼠标左键点击 / 触屏点击
+        if (SVVolumePanel.BlocksMenu) return;
         bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
         if (tapped)
         {
@@ -112,7 +113,7 @@ public class MainMenuScenePortal : MonoBehaviour
             {
                 if (clip != null)
                 {
-                    audioSource.PlayOneShot(clip);
+                    SVAudio.Clip(clip, SVBus.Cartoon);
                 }
             }
 

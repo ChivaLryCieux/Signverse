@@ -4,8 +4,7 @@ public class DoorUnlock : MonoBehaviour
 {
 
     Animator doorAnimator;
-    public AudioClip openDoor;
-    AudioSource audioSource;
+    [HideInInspector] public AudioClip openDoor;
     [Range (0 , 1)]
     public float volume;
     
@@ -13,7 +12,6 @@ public class DoorUnlock : MonoBehaviour
 
     void Awake()
     {
-        audioSource = GetComponent<AudioSource>();
         doorAnimator = GetComponent<Animator>();
     }
 
@@ -36,7 +34,7 @@ public class DoorUnlock : MonoBehaviour
             unlocked = true;
 
             doorAnimator.SetBool("HasKey" , true);
-            audioSource.PlayOneShot(openDoor , volume);
+            SVAudio.Play(SVCue.Door, transform, volume);
             
         }
     }

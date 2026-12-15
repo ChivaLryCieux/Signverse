@@ -150,12 +150,11 @@ public class BoltPickupTrigger : MonoBehaviour
         }
     }
 
+    [SerializeField, InspectorName("拾取音效覆盖")] private SoundDataSO pickupAudio;
     private void PlayPickupSound()
     {
-        if (pickupSound != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(pickupSound);
-        }
+        if (pickupAudio) SVAudio.Play(pickupAudio, transform);
+        else SVAudio.Clip(pickupSound, SVBus.Pickup, transform);
     }
 
     private bool WasInteractPressed()

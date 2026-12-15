@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 400000}
+  - component: {fileID: 11400000}
+  m_Layer: 0
+  m_Name: SV_AudioManager
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &400000
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc188f056a29e49ce04537a98cd95064, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  font: {fileID: 11400000, guid: 963813e632be4e74889a579c74a7fd5d, type: 2}
+  mixer: {fileID: 24100000, guid: a5db673d6a226510aa137d0f0416eb00, type: 2}
+  banks:
+  - {fileID: 11400000, guid: ba6b82cbc124294a3b56e84db87944b7, type: 2}
+  - {fileID: 11400000, guid: d5929190a40fd0dca7090f9656dfec86, type: 2}
+  - {fileID: 11400000, guid: 4ee7c001c6a943ce5be9549994f0739e, type: 2}
+  - {fileID: 11400000, guid: af17bf169bbde25faae635621911048b, type: 2}
+  - {fileID: 11400000, guid: b979c39b55bc8f50a29b155f261797aa, type: 2}
+  - {fileID: 11400000, guid: 5554b1a1c8183a75c93f81eeb203b8b9, type: 2}
+  - {fileID: 11400000, guid: bc6a06fb1a0ee426bcbb218dcbed5059, type: 2}
+  - {fileID: 11400000, guid: 53cd325af202605a5c368702dcd2b033, type: 2}
+  - {fileID: 11400000, guid: e819483d1d6b84dcb34b9e248ce6fc57, type: 2}
+  - {fileID: 11400000, guid: 6f53b41693ea749ad862ad8b4caf60f1, type: 2}
+  - {fileID: 11400000, guid: aae42124ef5feed64f230d252f7e62ae, type: 2}
+  levels:
+  - {fileID: 11400000, guid: 82587234a772d82e2b85d5efa7efc1dc, type: 2}
+  - {fileID: 11400000, guid: 1ad930688ed11211ddf89a77e09dfdfb, type: 2}
+  - {fileID: 11400000, guid: 87e12d29efd201bcdd0110966485701a, type: 2}
+  player: 6
+  footsteps: 4
+  foley: 3
+  ui: 6
+  mechanism: 8
+  warning: 4
+  world: 8
+  cinematic: 3

@@ -5,8 +5,7 @@ using UnityEngine;
 public sealed class PlayerBodyPresentation : MonoBehaviour
 {
     public PlayerAbilityAnimationSet actions;
-    [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip jumpSFX, jumpHoldSFX, jumpBoostSFX, dashSFX, ultraDashSFX, ultraMoveClip;
+    private SVAudio.Handle chargeLoop, flightLoop;
     [SerializeField] private ParticleSystem jumpBoostVFX;
     [SerializeField, Min(0.01f)] private float maxChargeAnimTime = 0.5f;
     [SerializeField, Min(0.01f)] private float chargeReleaseReturnTime = 0.08f;
@@ -32,13 +31,13 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
     public void SetHandTarget(Transform target) => handTarget = target;
 
     private void Awake() => owner = GetComponent<PlayerCC>();
-    private void Play(AudioClip clip) { if (clip != null && audioSource != null) audioSource.PlayOneShot(clip); }
 
     public void OnJump(bool boosted)
     {
-        Play(jumpSFX);
+        SVAudio.Play(SVCue.Jump);
+        if (chargeSound) SVAudio.Play(SVCue.ChargeRelease);
         if (!boosted) return;
-        Play(jumpBoostSFX);
+        SVAudio.Play(SVCue.Boost);
         if (jumpBoostVFX != null) jumpBoostVFX.Play();
     }
 
@@ -47,8 +46,13 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
         UpdateCharge(brain);
         bool dash = dashFrame == Time.frameCount;
         bool flight = flightFrame == Time.frameCount;
-        if (dash && !dashPlaying) Play(ultraDash ? ultraDashSFX : dashSFX);
-        if (flight && !flightPlaying) Play(ultraMoveClip);
+        if (dash && !dashPlaying) SVAudio.Play(ultraDash ? SVCue.UltraDash : SVCue.Dash);
+        if (flight && !flightPlaying)
+        {
+            SVAudio.Play(SVCue.Flight);
+            flightLoop = SVAudio.Play(SVCue.FlightLoop, transform);
+        }
+        else if (!flight && flightPlaying) flightLoop.Stop();
         dashPlaying = dash;
         flightPlaying = flight;
 
@@ -86,11 +90,12 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
         bool charging = chargeFrame == Time.frameCount;
         bool started = charging && chargeTime <= 0f;
         chargeTime = charging ? chargeTime + Time.deltaTime : 0f;
-        if (!charging) chargeSound = false;
+        if (!charging && chargeSound) { chargeSound = false; chargeLoop.Stop(); }
         if (chargeTime >= longPressThreshold && charging && !chargeSound)
         {
             chargeSound = true;
-            Play(jumpHoldSFX);
+            SVAudio.Play(SVCue.Charge);
+            chargeLoop = SVAudio.Play(SVCue.ChargeLoop, transform);
         }
         if (!charging && chargeLayer == null) return;
         if (chargeLayer == null)
@@ -138,9 +143,13 @@ public sealed class PlayerBodyPresentation : MonoBehaviour
         previousHandProgress = progress;
     }
 
+    private void OnDisable() { chargeLoop.Stop(); flightLoop.Stop(); }
+
     public void Cancel(PlayerCC player)
     {
         if (Vaulting && player != null) { player.FinishClimbExitUpAnimationLock(); player.EnableInput(); }
+        chargeLoop.Stop();
+        flightLoop.Stop();
         Vaulting = vaultRoot = vaultGravity = dashPlaying = flightPlaying = chargeSound = false;
         dashFrame = chargeFrame = flightFrame = -1;
         chargeTime = 0f;

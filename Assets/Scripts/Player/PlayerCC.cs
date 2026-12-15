@@ -27,8 +27,6 @@ public class PlayerCC : MonoBehaviour
 
     [NonSerialized] public bool isClimbInvincible;
     private const float MinClimbExitUpInputLockDuration = 3f;
-    public AudioSource audioSource;
-    public AudioClip deathSFX;
     public bool hasDoorPickup;
 
     public enum Posture
@@ -1018,10 +1016,6 @@ public class PlayerCC : MonoBehaviour
         ResolveDeathSign();
         if (deathSign != null)
         {
-            if (visible && audioSource != null && deathSFX != null)
-            {
-                audioSource.PlayOneShot(deathSFX);
-            }
 
             deathSign.gameObject.SetActive(visible);
         }

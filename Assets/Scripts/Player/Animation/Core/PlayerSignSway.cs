@@ -121,6 +121,7 @@ internal sealed class PlayerSignSway
         if (crossed && !aboveThreshold && time >= nextTrigger)
         {
             Trigger(-Mathf.Sign(strongest));
+            SVAudio.Play(SVCue.Backpack, null, Mathf.InverseLerp(.75f, 2.5f, Mathf.Abs(strongest)));
             nextTrigger = time + cooldown;
         }
         aboveThreshold = crossed;

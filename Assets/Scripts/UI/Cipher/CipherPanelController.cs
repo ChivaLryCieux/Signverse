@@ -375,27 +375,5 @@ public class CipherPanelController : MonoBehaviour
         return keys != null && keyIndex >= 0 && keyIndex < keys.Length && keys[keyIndex] != null;
     }
 
-    private void PlaySfx(AudioClip clip)
-    {
-        if (clip == null)
-        {
-            return;
-        }
-
-        if (AudioManager.Instance != null)
-        {
-            AudioManager.Instance.PlaySFX(clip, sfxVolume);
-            return;
-        }
-
-        if (fallbackAudioSource == null)
-        {
-            fallbackAudioSource = GetComponent<AudioSource>();
-        }
-
-        if (fallbackAudioSource != null)
-        {
-            fallbackAudioSource.PlayOneShot(clip, sfxVolume);
-        }
-    }
+    private void PlaySfx(AudioClip clip) => SVAudio.Clip(clip, SVBus.Interface, null, sfxVolume);
 }

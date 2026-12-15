@@ -25,7 +25,7 @@ public class TriggerFadeOutSFX : MonoBehaviour
             return;
         }
 
-        AudioSFXManager.Instance.FadeOutAndStop(fadeDuration);
+        if (SVAudio.Instance) SVAudio.Instance.StopMusic(fadeDuration);
 
         hasTriggered = true;
     }

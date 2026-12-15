@@ -111,6 +111,7 @@ public sealed class PK_StateMachine : MonoBehaviour
                 // 播放后复制事件序列，不能把角色回调写进共享 SO 的事件对象。
                 state.Events = new AnimancerEvent.Sequence(state.Events);
                 int version = actionVersion;
+                BindSounds(state, next, version);
                 if (next.Transition.IsLooping)
                     state.Events.OnEnd = null;
                 else
@@ -127,6 +128,32 @@ public sealed class PK_StateMachine : MonoBehaviour
         finally
         {
             changing = false;
+        }
+    }
+
+    private void BindSounds(AnimancerState state, PK_ClipTransitionSO action, int version)
+    {
+        if (action.soundEvents == null || action.soundEvents.Length == 0) return;
+        var actor = Brain.GetComponent<PlayerCC>();
+        var feet = Brain.GetComponent<PlayerSFX>();
+        foreach (var marker in action.soundEvents)
+        {
+            if (marker == null || (marker.sound && marker.sound.loop) || marker.time < 0 || marker.time > 1 || (state.IsLooping && marker.time >= 1)) continue;
+            state.Events.Add(marker.time, () =>
+            {
+                if (!this || !isActiveAndEnabled || !Brain || !Brain.isActiveAndEnabled ||
+                    version != actionVersion || state != CurrentAnimation || ended || !actor || actor.IsDead) return;
+                if ((marker.IsSurfaceEvent || marker.grounded) && !Brain.IsGrounded) return;
+                if (marker.kind == PK_ClipTransitionSO.AudioEvent.Kind.Ladder && !Brain.OnLadder && !Brain.IsVaulting) return;
+                if (marker.IsSurfaceEvent && !marker.sound)
+                {
+                    if (!feet) return;
+                    if (marker.kind == PK_ClipTransitionSO.AudioEvent.Kind.SurfaceStop) feet.StopFriction(marker.gain);
+                    else feet.Step(marker.gain);
+                    return;
+                }
+                SVAudio.Play(marker.sound, actor.transform, marker.gain);
+            });
         }
     }
 

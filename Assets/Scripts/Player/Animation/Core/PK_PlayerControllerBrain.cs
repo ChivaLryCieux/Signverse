@@ -570,6 +570,7 @@ public sealed class PK_PlayerControllerBrain : MonoBehaviour
         PK_ClipTransitionSO action = AirAnimations != null
             ? AirAnimations.SelectLanding(LastLandingWasMoving, LastLandingWasHeavy) : null;
         Posture = PK_PlayerPosture.Landing;
+        if (TryGetComponent<PlayerSFX>(out var feet)) feet.Land(LastLandingWasHeavy);
         if (!IsActionReady(action) || !StateMachine.ForceSetTransition(action, true)) CompleteLanding();
     }
 
