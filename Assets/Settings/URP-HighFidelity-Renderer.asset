@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-4751497105117718880
+--- !u!114 &-7362819447102933125
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -9,12 +9,20 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ddae481090a97754ba7cdcd1e5724b54, type: 3}
-  m_Name: atureokRenderFeature
+  m_Script: {fileID: 11500000, guid: a1614fc811f8f184697d9bee70ab9fe5, type: 3}
+  m_Name: Decal
   m_EditorClassIdentifier: 
   m_Active: 1
-  renderPassEvent: 550
-  shader: {fileID: 4800000, guid: a6dd93567ab55204dbb4c97a1ccb59cd, type: 3}
+  m_Settings:
+    technique: 2
+    maxDrawDistance: 1000
+    decalLayers: 0
+    dBufferSettings:
+      surfaceData: 2
+    screenSpaceSettings:
+      normalBlend: 0
+  m_CopyDepthPS: {fileID: 4800000, guid: d6dae50ee9e1bfa4db75f19f99355220, type: 3}
+  m_DBufferClear: {fileID: 4800000, guid: f056d8bd2a1c7e44e9729144b4c70395, type: 3}
 --- !u!114 &-2936670992951232217
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -76,12 +84,12 @@ MonoBehaviour:
     AfterOpaque: 0
     Source: 1
     NormalSamples: 1
-    Intensity: 0.5
-    DirectLightingStrength: 0.25
-    Radius: 0.25
+    Intensity: 1.27
+    DirectLightingStrength: 0.202
+    Radius: 0.42
     Samples: 0
     BlurQuality: 0
-    Falloff: 100
+    Falloff: 59.6
     SampleCount: -1
   m_BlueNoise256Textures:
   - {fileID: 2800000, guid: 36f118343fc974119bee3d09e2111500, type: 3}
@@ -110,10 +118,10 @@ MonoBehaviour:
     hdrDebugViewPS: {fileID: 4800000, guid: 573620ae32aec764abd4d728906d2587, type: 3}
   m_RendererFeatures:
   - {fileID: -1878332245247344467}
-  - {fileID: -4751497105117718880}
   - {fileID: -2936670992951232217}
   - {fileID: 5298984076235359834}
-  m_RendererFeatureMap: adc0de57c6d2eee5a05629b28e4a0fbe27b9f2824ad93ed75ac6752ef1c58949
+  - {fileID: -7362819447102933125}
+  m_RendererFeatureMap: adc0de57c6d2eee527b9f2824ad93ed75ac6752ef1c589497b771706b902d299
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}

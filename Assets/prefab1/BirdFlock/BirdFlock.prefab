@@ -1,0 +1,177 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &381050137785149823
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2936553422158466907}
+  - component: {fileID: 3219143386025059041}
+  m_Layer: 0
+  m_Name: AttackArea
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2936553422158466907
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 381050137785149823}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.37, y: 0.97, z: 0}
+  m_LocalScale: {x: 1.1963, y: 0.8243675, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3628358348064066798}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &3219143386025059041
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 381050137785149823}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 17.489698, y: 4.2275176, z: 12}
+  m_Center: {x: -2.7448537, y: 1.1137587, z: 0}
+--- !u!1 &3658171880084931761
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3628358348064066798}
+  - component: {fileID: 541771425129673456}
+  - component: {fileID: 5104501718465210508}
+  m_Layer: 0
+  m_Name: BirdFlock
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3628358348064066798
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658171880084931761}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.5, y: -0.71, z: -9.064}
+  m_LocalScale: {x: 0.17650336, y: 0.35832715, z: 0.2335316}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2936553422158466907}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &541771425129673456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658171880084931761}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92ec3373f8684b49b66143950e7d302e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  flightArea: {fileID: 5104501718465210508}
+  birdPrefab: {fileID: 100001, guid: 7bd47b5ba3f1424386ca0e6efa23da6a, type: 3}
+  attackArea: {fileID: 3219143386025059041}
+  player: {fileID: 0}
+  playerTarget: {fileID: 0}
+  attackTargetCollider: {fileID: 0}
+  birdCount: 13
+  flightMode: 0
+  birdSizeFromPlayer: 0.5
+  birdSizeScale: 0.89
+  birdSizeRandom: 0
+  wingPhaseRandom: 0.622
+  fallbackPlayerHeight: 1.8
+  flightHeight: 0.75
+  heightVariation: 15.53
+  heightBob: 0.12
+  bobSpeed: 1.2
+  maxSpeed: 2.2
+  turnSpeed: 1.53
+  neighborRadius: 1.6
+  separationRadius: 7.82
+  separationWeight: 1.35
+  alignmentWeight: 0.8
+  cohesionWeight: 0.7
+  boundsWeight: 2.2
+  heightWeight: 1.4
+  wanderStrength: 1.575
+  areaMargin: 0.35
+  orbitRadiusFactor: 1
+  orbitSpeed: 34
+  orbitSeek: 0.75
+  floatSpread: 1.4
+  floatBobSpeed: 0.45
+  roamRadiusFactor: 0.75
+  roamRetargetTime: 3
+  detectionRadius: 4
+  attackSpeedMultiplier: 5.79
+  attackTransitionSpeed: 1.62
+  attackSpread: 4.85
+  attackFollowDelay: 0.624
+  attackHeight: 0.12
+  attackHeightRandom: 0.62
+  attackOrbitRadius: 0.83
+  attackSeparationScale: 0.325
+  peckAmount: 1
+  peckSpeed: 1.19
+  attackHitDistance: 2.16
+  attackSurfaceDistance: 0.21
+  attackInterval: 3.61
+  attackKnockback: 4.42
+  returnHysteresis: 0.8
+  onBirdAttack:
+    m_PersistentCalls:
+      m_Calls: []
+  drawGizmos: 1
+--- !u!65 &5104501718465210508
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658171880084931761}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 11.956747, y: 5.2720737, z: 9.740433}
+  m_Center: {x: 1.9783719, y: 2.82942, z: -0.87021625}
