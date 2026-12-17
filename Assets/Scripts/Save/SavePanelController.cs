@@ -101,6 +101,7 @@ public class SavePanelController : MonoBehaviour
         }
 
 
+        if (SVVolumePanel.BlocksMenu) return;
         bool tapped = GameInput.ClickPressed || MobileInputManager.InteractPressed;
 
 

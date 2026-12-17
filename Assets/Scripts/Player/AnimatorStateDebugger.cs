@@ -215,7 +215,7 @@ public class AnimatorStateDebugger : MonoBehaviour
     //         {
     //             if (groundedSFX != null)
     //             {
-    //                 audioSource.PlayOneShot(groundedSFX);
+    //                 SVAudio.Clip(groundedSFX, SVBus.Ability);
     //             }
 
     //             lastPlayTime = Time.time;
@@ -430,7 +430,7 @@ public class AnimatorStateDebugger : MonoBehaviour
             if (HasEquippedSkill("22-jj") && jumpAxis > 0f)
             {
                 audioSource.Stop();
-                audioSource.PlayOneShot(jumpSFX);
+                SVAudio.Clip(jumpSFX, SVBus.Ability);
                 
             }
         }
@@ -452,7 +452,7 @@ public class AnimatorStateDebugger : MonoBehaviour
                 {
                     
                     audioSource.Stop();
-                    audioSource.PlayOneShot(jumpSFX);
+                    SVAudio.Clip(jumpSFX, SVBus.Ability);
                     
                 }
                 wasJumpPressed = jumpPressed;
@@ -471,7 +471,7 @@ public class AnimatorStateDebugger : MonoBehaviour
                     hasTriggeredChargeSFX = false;
 
                     audioSource.Stop();
-                    audioSource.PlayOneShot(jumpSFX);
+                    SVAudio.Clip(jumpSFX, SVBus.Ability);
                 }
 
                 //========================
@@ -494,7 +494,7 @@ public class AnimatorStateDebugger : MonoBehaviour
 
                             if (jumpHoldSFX != null)
                             {
-                                audioSource.PlayOneShot(jumpHoldSFX);
+                                SVAudio.Clip(jumpHoldSFX, SVBus.Ability);
                             }
                         }
                     }
@@ -513,10 +513,10 @@ public class AnimatorStateDebugger : MonoBehaviour
                     if (holdTime >= longPressThreshold)
                     {
                         audioSource.Stop();
-                        audioSource.PlayOneShot(jumpSFX);
+                        SVAudio.Clip(jumpSFX, SVBus.Ability);
                         if (HasEquippedSkill("23-jd"))
                         {
-                            audioSource.PlayOneShot(jumpBoostSFX);
+                            SVAudio.Clip(jumpBoostSFX, SVBus.Ability);
 
                             // 重播粒子
                             if (jumpBoostVFX != null)
@@ -596,7 +596,7 @@ public class AnimatorStateDebugger : MonoBehaviour
             animator.SetBool("Dash", dashAnimating);
             if (dashAnimating && !wasDashAnimating && audioSource != null && dashSFX != null)
             {
-                audioSource.PlayOneShot(dashSFX);
+                SVAudio.Clip(dashSFX, SVBus.Ability);
             }
         }
         else if (hasUltraDashSkill)
@@ -605,7 +605,7 @@ public class AnimatorStateDebugger : MonoBehaviour
             SetBoolIfExists(hasUltraDash, "ultraDash", ultraDashAnimating);
             if (ultraDashAnimating && !wasUltraDashAnimating && audioSource != null && dashSFX != null)
             {
-                audioSource.PlayOneShot(ultraDashSFX);
+                SVAudio.Clip(ultraDashSFX, SVBus.Ability);
             }
         }
         else
@@ -637,7 +637,7 @@ public class AnimatorStateDebugger : MonoBehaviour
             if (ultraMove && !lastUltraMove)
             {
                 float clipVolume = 0.8f; // 音量可调
-                audioSource.PlayOneShot(ultraMoveClip, clipVolume);
+                SVAudio.Clip(ultraMoveClip, SVBus.Ability, null, clipVolume);
             }
         }
 

@@ -17,6 +17,7 @@ public class InteractionPanelController : MonoBehaviour
 
     private InteractionPanelTrigger activeTrigger;
     private bool reading, closing;
+    private int visibleCharacters;
     private float elapsed, closeTime, closeAlpha;
     private CanvasGroup page;
     private RawImage rays;
@@ -83,6 +84,7 @@ public class InteractionPanelController : MonoBehaviour
         if (reading || panelRoot == null || detailContent == null) return;
         activeTrigger = trigger;
         reading = true;
+        visibleCharacters = 0;
         closing = false;
         elapsed = 0;
         GameInput.ConsumeInteract();
@@ -132,6 +134,14 @@ public class InteractionPanelController : MonoBehaviour
         if (!reading) return;
         if (!IsOpen || !detailContent.activeInHierarchy) { Hide(); return; }
         if (PausePanelController.IsPaused || CartoonPanelController.IsPlaying) return;
+        if (!closing && detailText && detailText.maxVisibleCharacters != visibleCharacters)
+        {
+            int count = detailText.maxVisibleCharacters;
+            if (count > visibleCharacters && count > 0 && count <= detailText.textInfo.characterCount &&
+                char.IsLetterOrDigit(detailText.textInfo.characterInfo[count - 1].character))
+                SVAudio.Play(SVCue.Type);
+            visibleCharacters = count;
+        }
         if (!closing && GameInput.InteractPressed && !PickupUIController.BlocksPauseEscape)
         {
             GameInput.ConsumeInteract();

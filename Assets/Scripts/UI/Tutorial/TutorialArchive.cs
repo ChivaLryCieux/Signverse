@@ -135,7 +135,7 @@ public sealed class TutorialArchive : MonoBehaviour
             bool right = (rows.Count % 2 != 0) ^ style.startRight;
             float x = 11 + (right ? stagger : 0);
             float y = top + rows.Count * pitch;
-            var row = ActionButton(menu.content, lesson.key, x, y, w, h, () => Select(id), true);
+            var row = ActionButton(menu.content, lesson.key, x, y, w, h, () => { SVAudio.Play(SVCue.Bookmark); Select(id); }, true);
             row.pivot = Vector2.one * 0.5f;
             row.anchoredPosition = new Vector2(x + w / 2, -y - h / 2);
             row.localRotation = Quaternion.Euler(0, 0, right ? -style.tilt : style.tilt);

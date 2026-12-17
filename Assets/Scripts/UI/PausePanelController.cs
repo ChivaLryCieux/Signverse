@@ -37,6 +37,7 @@ public class PausePanelController : MonoBehaviour
 
     private bool UsesCanvasGroupVisibility => panelRoot == gameObject;
 
+    public static bool VolumeAccessible => activePanel != null && activePanel.IsOpen && !activePanel.IsTipPanelOpen();
     public static bool IsPaused => activePanel != null && (activePanel.IsOpen || activePanel.IsTipPanelOpen());
 
     public bool IsOpen
@@ -79,6 +80,7 @@ public class PausePanelController : MonoBehaviour
 
     void Update()
     {
+        if (SVVolumePanel.Expanded) return;
         if (PickupUIController.BlocksPauseEscape || CartoonPanelController.IsPlaying || VortexSceneTransition.IsPlaying)
             return;
 

@@ -1,61 +1,15 @@
-using System.Collections;
-using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 
 public class CanvasAudio : MonoBehaviour
 {
-    public AudioSource audioSource;
+    // 旧场景仍有这两个覆盖项，保留序列化兼容。
+    [SerializeField, HideInInspector] AudioClip linkedDiamondBgSFX, linkedDiamondLineSFX;
+    [Tooltip("可按场景覆盖联动底图声音，留空用 UI/LinkedBackground。")]
+    [SerializeField] SoundDataSO linkedBackground;
 
-    [Header("audio")]
-    public AudioClip showNarrativeSFX;
-    public AudioClip closeNarrativeSFX;
-    public AudioClip pauseButtonSFX;
-
-    [Header("联动特效音效")]
-    public AudioClip linkedDiamondLineSFX;
-    public AudioClip linkedDiamondBgSFX;
-
-    // Start is called before the first frame update
-    void Start()
-    {
-        if(audioSource == null)
-        {
-            audioSource = GetComponent<AudioSource>();
-        }
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-
-    }
-    public void showNarrative()
-    {
-        audioSource.PlayOneShot(showNarrativeSFX);
-    }
-    public void closeNarrative()
-    {
-        audioSource.PlayOneShot(closeNarrativeSFX);
-    }
-    public void PlayPauseButtonSFX()
-    {
-        audioSource.PlayOneShot(pauseButtonSFX);
-    }
-
-    public void PlayLinkedDiamondLineSFX()
-    {
-        if (linkedDiamondLineSFX != null)
-        {
-            audioSource.PlayOneShot(linkedDiamondLineSFX);
-        }
-    }
-
-    public void PlayLinkedDiamondBgSFX()
-    {
-        if (linkedDiamondBgSFX != null)
-        {
-            audioSource.PlayOneShot(linkedDiamondBgSFX);
-        }
-    }
+    public void showNarrative() => SVAudio.Play(SVCue.NarrativeOpen);
+    public void closeNarrative() => SVAudio.Play(SVCue.NarrativeClose);
+    public void PlayPauseButtonSFX() => SVAudio.Play(SVCue.Pause);
+    public void PlayLinkedDiamondLineSFX() => SVAudio.Play(SVCue.LinkedLine);
+    public void PlayLinkedDiamondBgSFX() => SVAudio.Play(linkedBackground ? linkedBackground : SVAudio.Sound(SVCue.LinkedBackground));
 }

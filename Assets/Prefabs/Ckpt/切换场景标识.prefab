@@ -453,6 +453,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetSceneIndex: 0
+  vortexSound: {fileID: 11400000, guid: c2d5f7b0cec801bf3fbdf9c62dfccc13, type: 2}
   vortexStyle: {fileID: 11400000, guid: f4cb001a87c2448496f61bde8450e9a5, type: 2}
   fadeInSeconds: 3
   holdSeconds: 5
@@ -538,7 +539,7 @@ AudioSource:
   m_GameObject: {fileID: 2886384216935404281}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 24300025, guid: a5db673d6a226510aa137d0f0416eb00, type: 2}
   m_audioClip: {fileID: 8300000, guid: 28445ed3cc9b7364ea2445ddcdf81e15, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1

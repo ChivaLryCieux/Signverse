@@ -147,13 +147,16 @@ public sealed class TutorialDirector : MonoBehaviour
         EnterStep(0);
     }
 
+    private bool pendingSound;
     private void EnterStep(int next)
     {
         if (next >= lesson.steps.Length)
         {
+            SVAudio.Play(SVCue.TutorialComplete);
             CloseLesson();
             return;
         }
+        pendingSound = true;
         index = next;
         enteredFrame = Time.frameCount;
         jumpCount = player != null ? player.GroundJumpCount : 0;
@@ -162,6 +165,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     private void CloseLesson()
     {
+        if (SVAudio.Instance) SVAudio.Instance.Teaching = false;
         lesson = null;
         var hud = PickupUIController.Instance;
         if (hud != null && hud.ActiveTutorial == this) hud.ActiveTutorial = null;
@@ -206,6 +210,7 @@ public sealed class TutorialDirector : MonoBehaviour
         bool suspended = player.IsDead || CartoonPanelController.IsPlaying || PausePanelController.IsPaused ||
             (InteractionPanelController.Instance != null && InteractionPanelController.Instance.IsShowingDetail) ||
             (hud != null && (hud.ChoosingMimic || !hud.IsHudVisible));
+        if (SVAudio.Instance) SVAudio.Instance.Teaching = !suspended && !detail;
         if (suspended || detail)
         {
             if (overlay != null) overlay.Hide();
@@ -231,6 +236,12 @@ public sealed class TutorialDirector : MonoBehaviour
         if (overlay == null) overlay = TutorialOverlay.Create(gameObject.scene, guide);
         var step = lesson.steps[index];
         ResolveFocus(step, hud, out var a, out var b);
+        if (pendingSound)
+        {
+            pendingSound = false;
+            SVAudio.Play(index == 0 ? SVCue.TutorialOpen : SVCue.TutorialStep);
+            if (step.focus == TutorialGuide.Focus.DragToMain && a != null && b != null) SVAudio.Play(SVCue.Arrow);
+        }
         overlay.Show(step, index + 1, lesson.steps.Length, a, b,
             TutorialRules.EndFor(lesson.key, index) == TutorialRules.End.Confirm);
     }

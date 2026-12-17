@@ -18,6 +18,7 @@ public class ProximityDistanceSFX : MonoBehaviour
     [SerializeField] private bool playWhenInRange = true;
     [SerializeField] private bool stopWhenSilent = true;
 
+    public float SoundGain { get; set; } = 1;
     private AudioSource audioSource;
     private Transform player;
     private float nextPlayerSearchTime;
@@ -59,7 +60,7 @@ public class ProximityDistanceSFX : MonoBehaviour
             }
         }
 
-        audioSource.volume = Mathf.MoveTowards(audioSource.volume, targetVolume, volumeLerpSpeed * Time.deltaTime);
+        audioSource.volume = Mathf.MoveTowards(audioSource.volume, targetVolume * SoundGain, volumeLerpSpeed * Time.deltaTime);
 
         if (stopWhenSilent && audioSource.isPlaying && audioSource.volume <= 0.001f && targetVolume <= 0f)
         {

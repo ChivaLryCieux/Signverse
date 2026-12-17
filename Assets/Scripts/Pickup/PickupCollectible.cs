@@ -52,15 +52,6 @@ public class PickupCollectible : MonoBehaviour
             skillPromptPanel.SetActive(false);
         }
 
-        // 如果没有手动指定 AudioSource，尝试从当前物体获取或添加
-        if (audioSource == null)
-        {
-            audioSource = GetComponent<AudioSource>();
-            if (audioSource == null)
-            {
-                audioSource = gameObject.AddComponent<AudioSource>();
-            }
-        }
     }
 
     private void OnDisable()
@@ -160,12 +151,11 @@ public class PickupCollectible : MonoBehaviour
         }
     }
 
+    [SerializeField, InspectorName("拾取音效覆盖")] private SoundDataSO pickupAudio;
     private void PlayPickupSound()
     {
-        if (pickupSound != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(pickupSound);
-        }
+        if (pickupAudio) SVAudio.Play(pickupAudio, transform);
+        else SVAudio.Clip(pickupSound, SVBus.Pickup, transform);
     }
 
     private bool WasInteractPressed()

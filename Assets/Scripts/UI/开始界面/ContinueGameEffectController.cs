@@ -56,7 +56,7 @@ public class ContinueGameEffectController : MonoBehaviour
 
         if (audioSource != null && newGameSFX != null)
         {
-            audioSource.PlayOneShot(newGameSFX);
+            SVAudio.Clip(newGameSFX, SVBus.Cartoon);
         }
     }
 }

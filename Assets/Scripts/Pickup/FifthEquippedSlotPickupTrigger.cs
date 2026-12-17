@@ -140,26 +140,11 @@ public class FifthEquippedSlotPickupTrigger : MonoBehaviour
         }
     }
 
+    [SerializeField, InspectorName("拾取音效覆盖")] private SoundDataSO pickupAudio;
     private void PlayPickupSound()
     {
-        // 播放音效逻辑
-        if (pickupSound != null)
-        {
-            // 如果有指定 AudioSource，用它的位置播放
-            if (audioSource != null)
-            {
-                audioSource.PlayOneShot(pickupSound);
-            }
-            else
-            {
-                // 如果没有指定 AudioSource，在物体位置创建一个临时 AudioSource 播放
-                AudioSource.PlayClipAtPoint(pickupSound, transform.position);
-            }
-        }
-        else
-        {
-            Debug.LogWarning("没有为 pickupSound 指定音效片段。", this);
-        }
+        if (pickupAudio) SVAudio.Play(pickupAudio, transform);
+        else SVAudio.Clip(pickupSound, SVBus.Pickup, transform);
     }
 
     private void TryGetAudioSource()

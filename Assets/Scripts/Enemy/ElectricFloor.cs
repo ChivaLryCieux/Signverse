@@ -28,10 +28,10 @@ public class ElectricFloor : MonoBehaviour
 
     [Header("可选音效")]
 
-    AudioSource audioSource;
+    SVAudio.Handle tone;
 
-    public AudioClip electrifiedSFX;
-    public AudioClip chargeElectricitySFX;
+    [HideInInspector] public AudioClip electrifiedSFX;
+    [HideInInspector] public AudioClip chargeElectricitySFX;
 
 
     // 保存原始tag
@@ -41,7 +41,6 @@ public class ElectricFloor : MonoBehaviour
     void Start()
     {
         targetRenderer = GetComponent<Renderer>();
-        audioSource = GetComponentInChildren<AudioSource>();
 
         // 保存所有原始材质
         defaultMats = targetRenderer.materials;
@@ -53,6 +52,8 @@ public class ElectricFloor : MonoBehaviour
     }
 
 
+    void OnDisable() => tone.Stop();
+
     IEnumerator ElectricLoop()
     {
         while (true)
@@ -61,13 +62,13 @@ public class ElectricFloor : MonoBehaviour
             SetElectrified(false);
 
             yield return new WaitForSeconds(cooldownTime);
-            if (audioSource != null) audioSource.Stop();
+            tone.Stop();
 
             // 通电阶段
             SetElectrified(true);
 
             yield return new WaitForSeconds(electrifiedTime);
-            if (audioSource != null) audioSource.Stop();
+            tone.Stop();
         }
     }
 
@@ -110,7 +111,6 @@ public class ElectricFloor : MonoBehaviour
         // ============================
 
         // 音效反馈
-        AudioClip clip = isElectrified ? electrifiedSFX : chargeElectricitySFX;
-        if (audioSource != null && clip != null) audioSource.PlayOneShot(clip);
+        tone = SVAudio.Play(isElectrified ? SVCue.Electric : SVCue.FloorCharge, transform);
     }
 }

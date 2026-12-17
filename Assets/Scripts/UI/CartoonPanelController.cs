@@ -24,9 +24,12 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
     private State state;
     private CanvasGroup group;
     private CartoonBackdrop effect;
+    private SVAudio.Handle vortex;
+    private float nextMusicAttempt;
+    private float introGain;
     private bool layered;
-    private Image[] pages;
-    private float[] alphas;
+    [System.NonSerialized] private Image[] pages;
+    [System.NonSerialized] private float[] alphas;
     private int currentIndex;
     private float total, elapsed;
     private bool savedCursor, cursorVisible;
@@ -58,8 +61,9 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
 
     private void Prepare()
     {
-        if (pages != null) return;
+        if (pages != null && pages.Length > 0) return;
         pages = System.Array.FindAll(pictureImages ?? System.Array.Empty<Image>(), p => p != null && p.sprite != null);
+        if (pages.Length == 0) return;
         alphas = new float[pages.Length];
         if (backdrop != null && style != null && style.shader != null && style.shader.isSupported)
             effect = new CartoonBackdrop(backdrop, style);
@@ -100,11 +104,14 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
+        // 等首帧声源初始化完成。翻页只会调用 Reveal，不重置音乐。
+        nextMusicAttempt = 0f;
         Reveal(0);
     }
 
     private void Reveal(int index)
     {
+        if (index > 0) SVAudio.Play(SVCue.Page);
         currentIndex = index;
         state = State.Revealing;
         elapsed = 0;
@@ -113,16 +120,37 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
         Draw(0);
     }
 
+    private void TryStartMusic()
+    {
+        if (state == State.Leaving || Time.unscaledTime < nextMusicAttempt) return;
+        nextMusicAttempt = Time.unscaledTime + .2f;
+        if (!SVAudio.Instance) return;
+
+        // 有意留空或静音时不重试。暂时没有可用声源时等待下一次机会。
+        var music = SVAudio.Sound(SVCue.CartoonOpen);
+        if (!music || !music.output || music.volume <= 0f ||
+            (!music.clip && !(music.variants != null && System.Array.Exists(music.variants, clip => clip != null))))
+        {
+            nextMusicAttempt = float.PositiveInfinity;
+            return;
+        }
+
+        vortex = SVAudio.Play(music, null, 0f);
+        if (vortex.Playing) nextMusicAttempt = float.PositiveInfinity;
+    }
+
     private void Update()
     {
         if (!IsShowing) return;
+        TryStartMusic();
         if (state == State.Reading && GameInput.InteractPressed)
         {
             GameInput.ConsumeInteract();
             if (IsOnLastPicture) FinishAndStartGame();
             else Reveal(currentIndex + 1);
         }
-        float dt = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+        // 场景激活和首次渲染都会产生长帧，避免一次就跳过开场渐变。
+        float dt = Mathf.Min(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime, .1f);
         total += dt;
         elapsed += dt;
         Draw(dt);
@@ -152,10 +180,14 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
         float progress = state == State.Revealing ? Mathf.Clamp01((elapsed - delay) / Mathf.Max(.01f, duration)) : 1;
         float oldAlpha = first ? 0 : (1 - Ease(progress / .54f)) * alphas[currentIndex - 1];
         float newAlpha = Ease(first ? progress : (progress - .36f) / .64f) * alphas[currentIndex];
-        if (effect != null)
+        float introDuration = style != null ? style.intro : fadeDuration;
+        float intro = introDuration <= 0f ? 1f : Ease(total / introDuration);
+        effect?.Draw(dt, intro, progress, layered ? 0 : oldAlpha, layered ? 0 : newAlpha);
+        // 提前结束时从当下音量淡出，避免先跳到满音量。
+        if (state != State.Leaving)
         {
-            float intro = style.intro <= 0 ? 1 : Ease(total / style.intro);
-            effect.Draw(dt, intro, progress, layered ? 0 : oldAlpha, layered ? 0 : newAlpha);
+            introGain = intro;
+            vortex.Gain(introGain);
         }
         if (layered) SetAlpha(currentIndex, Ease(progress) * alphas[currentIndex]);
 
@@ -167,6 +199,7 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
         if (state != State.Leaving) return;
         float end = style != null ? style.exit : fadeDuration;
         group.alpha = 1 - Ease(elapsed / Mathf.Max(.01f, end));
+        vortex.Gain(introGain * group.alpha);
         if (group.alpha <= 0) Hide(hideWhenFinished);
     }
 
@@ -197,6 +230,8 @@ public class CartoonPanelController : MonoBehaviour, IPointerClickHandler
 
     private void Release()
     {
+        vortex.Stop();
+        vortex = default;
         state = State.Hidden;
         if (activePanel == this) activePanel = null;
         GameInput.SetModal(this, false);

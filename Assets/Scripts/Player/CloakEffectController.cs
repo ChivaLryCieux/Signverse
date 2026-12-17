@@ -5,7 +5,6 @@ using UnityEngine.Rendering;
 namespace Skills
 {
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(AudioSource))]
     public class CloakEffectController : MonoBehaviour
     {
         [Header("画面效果")]
@@ -24,7 +23,7 @@ namespace Skills
         [SerializeField, Min(0.02f)] private float waterColliderRefreshInterval = 0.25f;
 
         [Header("音效")]
-        [SerializeField] private AudioClip cloakSfx;
+        [SerializeField, HideInInspector] private AudioClip cloakSfx;
         [SerializeField, Range(0f, 1f)] private float cloakSfxVolume = 1f;
 
         private const float InstantVolumeSpeed = 100000f;
@@ -49,7 +48,6 @@ namespace Skills
         private readonly List<IgnoredCollisionPair> ignoredWaterCollisionPairs = new List<IgnoredCollisionPair>();
         private Renderer[] cachedRenderers;
         private Collider[] cachedOwnerColliders;
-        private AudioSource audioSource;
         private PlayerDeath playerDeath;
         private bool isCloaked;
         private float currentVolumeTargetWeight;
@@ -63,7 +61,6 @@ namespace Skills
 
         private void Awake()
         {
-            audioSource = GetComponent<AudioSource>();
             playerDeath = GetComponent<PlayerDeath>();
             cachedRenderers = GetComponentsInChildren<Renderer>(true);
             cachedOwnerColliders = GetComponentsInChildren<Collider>(true);
@@ -205,14 +202,7 @@ namespace Skills
                 }
             }
 
-            if (isCloaked && audioSource != null)
-            {
-                AudioClip clip = cloakSfx != null ? cloakSfx : audioSource.clip;
-                if (clip != null)
-                {
-                    audioSource.PlayOneShot(clip, cloakSfxVolume);
-                }
-            }
+            SVAudio.Play(isCloaked ? SVCue.Cloak : SVCue.CloakExit, null, cloakSfxVolume);
         }
 
         private void UpdateCloakedRendererVisibility()

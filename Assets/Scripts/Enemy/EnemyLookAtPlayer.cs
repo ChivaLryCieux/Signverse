@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 
-[RequireComponent(typeof(AudioSource))]
 public class EnemyLookAtPlayer : MonoBehaviour
 {
     [Header("检测范围")]
@@ -20,7 +19,7 @@ public class EnemyLookAtPlayer : MonoBehaviour
 
     [Header("音效设置")]
     [Tooltip("玩家进入范围时播放的音效")]
-    public AudioClip detectClip;
+    [HideInInspector] public AudioClip detectClip;
 
     [Header("调试")]
     public bool debugDraw = true;
@@ -32,7 +31,6 @@ public class EnemyLookAtPlayer : MonoBehaviour
     // 用于判断“刚进入”
     private bool lastPlayerInRange;
 
-    private AudioSource audioSource;
 
     public enum Axis
     {
@@ -44,11 +42,6 @@ public class EnemyLookAtPlayer : MonoBehaviour
     // ------------------------
     // 初始化
     // ------------------------
-
-    void Awake()
-    {
-        audioSource = GetComponent<AudioSource>();
-    }
 
     void Update()
     {
@@ -81,11 +74,7 @@ public class EnemyLookAtPlayer : MonoBehaviour
 
     void OnPlayerEnter()
     {
-        if (detectClip == null)
-            return;
-
-        audioSource.Stop();
-        audioSource.PlayOneShot(detectClip);
+        SVAudio.Play(SVCue.Aim, transform);
     }
 
     // ------------------------

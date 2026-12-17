@@ -15,7 +15,18 @@ MonoBehaviour:
   _Transition:
     rid: 183491071416205318
   UseAfterState: 1
-  AfterStateNormalizedTime: 0.94736844
+  AfterStateNormalizedTime: 0.5263158
+  soundEvents:
+  - time: 0.07894737
+    kind: 3
+    sound: {fileID: 0}
+    gain: 0.85
+    grounded: 1
+  - time: 0.50000000
+    kind: 1
+    sound: {fileID: 0}
+    gain: 1
+    grounded: 1
   BlockedNextActions: []
   DefaultNextAction: {fileID: 0}
   references:

@@ -146,7 +146,7 @@ public class MainMenuTransitionController : MonoBehaviour
             {
                 if(clip != null)
                 {
-                    audioSource.PlayOneShot(clip);
+                    SVAudio.Clip(clip, SVBus.Cartoon);
                 }
             }
         }

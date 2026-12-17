@@ -77,8 +77,7 @@ public sealed class PlayerCCEditor : Editor
             if (sign.objectReferenceValue == null || sign.hasMultipleDifferentValues)
                 Field("deathSignName", "备用查找名称", "未指定死亡标志时，按此名称查找子物体。");
             Field("hideDeathSignOnAwake", "启动时隐藏标志");
-            Field(nameof(PlayerCC.audioSource), "播放音源");
-            Field(nameof(PlayerCC.deathSFX), "死亡音效");
+            EditorGUILayout.HelpBox("死亡声音在 Audio/07_Configs/Sounds/Player/Death 调整。", MessageType.Info);
         }
         if (Section(ref debugOpen, "地面调试与任务道具"))
         {

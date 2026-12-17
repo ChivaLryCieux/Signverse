@@ -37,7 +37,7 @@ public class PickupUIController : MonoBehaviour
 
     [Header("模仿者 UI")]
     [SerializeField] private AudioClip mimicSuccessSfx;
-    [SerializeField] private AudioClip mimicExitSfx;
+    [SerializeField, HideInInspector] private AudioClip mimicExitSfx;
     [SerializeField, Range(0f, 1f)] private float mimicSfxVolume = 1f;
 
     [Header("技能装卸音效")]
@@ -49,8 +49,8 @@ public class PickupUIController : MonoBehaviour
     [Header("技能图标跟随")]
     [SerializeField, Min(0f)] private float selectedIconFollowSpeedOffset;
 
-    [SerializeField] private AudioSource fallbackAudioSource;
-    [SerializeField] private AudioSource constantSoundAudioSource;
+    [SerializeField, HideInInspector] private AudioSource fallbackAudioSource;
+    [SerializeField, HideInInspector] private AudioSource constantSoundAudioSource;
 
     [Header("左上角装备栏")]
     [Tooltip("按界面位置顺序拖入左上角 5 个装备槽。装备不会自动补位，槽位允许空缺。")]
@@ -127,6 +127,7 @@ public class PickupUIController : MonoBehaviour
     private readonly HashSet<PickupItemId> unlockedItems = new HashSet<PickupItemId>();
     private PickupItemId[] equippedSlotItems = Array.Empty<PickupItemId>();
     private bool[] equippedSlotOccupied = Array.Empty<bool>();
+    private SVAudio.Handle mimicLoop;
     private bool selectingMimicTarget;
     private bool hasMimicTarget;
     private int mimicTargetRightSideIndex;
@@ -324,6 +325,7 @@ public class PickupUIController : MonoBehaviour
 
     private void OnDisable()
     {
+        mimicLoop.Stop();
         HideDetailPanel();
     }
 
@@ -429,6 +431,7 @@ public class PickupUIController : MonoBehaviour
         activeDetailPanel = panel;
         currentDetailItem = id;
         isDetailPanelOpen = true;
+        SVAudio.Play(SVCue.Detail);
         panel.SetActive(true);
         if (panel.TryGetComponent<Animator>(out var animator) && animator.runtimeAnimatorController != null)
         {
@@ -493,6 +496,7 @@ public class PickupUIController : MonoBehaviour
         SyncLinkedSkills();
         PlaySkillLoadoutSfx(equippedSkillSelectSfx);
 
+        SVAudio.Play(SVCue.Unequip);
         ItemUnequipped?.Invoke(removedItem);
     }
 
@@ -1003,6 +1007,7 @@ public class PickupUIController : MonoBehaviour
         mimicTargetRightSideIndex = state.mimicTargetRightSideIndex;
         mimicTargetComboCode = state.mimicTargetComboCode;
         selectingMimicTarget = false;
+        mimicLoop.Stop();
 
         suppressSaveOnSync = true;
         RefreshUnlockedSlots();
@@ -1141,11 +1146,11 @@ public class PickupUIController : MonoBehaviour
     private void PlayLinkedSkillEffect(int mainSlotNumber)
     {
         int effectIndex = mainSlotNumber == 2 ? 0 : 1;
-        StartCoroutine(PlayLinkedSkillEffectCoroutine(effectIndex));
+        StartCoroutine(PlayLinkedSkillEffectCoroutine(effectIndex, !suppressSaveOnSync));
     }
 
     // 联动特效协程：线条 → 停顿 → 背景。
-    private IEnumerator PlayLinkedSkillEffectCoroutine(int effectIndex)
+    private IEnumerator PlayLinkedSkillEffectCoroutine(int effectIndex, bool playSound)
     {
         // 先触发菱形线条
         if (linkedDiamondLineAnimators != null && effectIndex < linkedDiamondLineAnimators.Length)
@@ -1157,7 +1162,7 @@ public class PickupUIController : MonoBehaviour
                 lineAnim.SetTrigger("Reveal");
 
                 // 播放线条音效
-                if (canvasAudio != null)
+                if (playSound && canvasAudio != null)
                 {
                     canvasAudio.PlayLinkedDiamondLineSFX();
                 }
@@ -1183,7 +1188,7 @@ public class PickupUIController : MonoBehaviour
                 bgAnim.SetTrigger("Reveal");
 
                 // 播放背景音效
-                if (canvasAudio != null)
+                if (playSound && canvasAudio != null)
                 {
                     canvasAudio.PlayLinkedDiamondBgSFX();
                 }
@@ -1566,6 +1571,7 @@ public class PickupUIController : MonoBehaviour
 
         if (cost > boltPanel.AvailableCount)
         {
+            SVAudio.Play(SVCue.NoBolt);
             boltPanel.ShowInsufficient();
             return;
         }
@@ -1895,6 +1901,7 @@ public class PickupUIController : MonoBehaviour
         }
 
         dropTargetSlotIndex = newTarget;
+        if (newTarget >= 0) SVAudio.Play(SVCue.DragValid);
 
         if (dropTargetSlotIndex >= 0 && equippedSlots[dropTargetSlotIndex] != null)
         {
@@ -2021,6 +2028,7 @@ public class PickupUIController : MonoBehaviour
             ResolveBoltPanel();
             if (boltPanel != null && !CanPayForSlot(dragSourceItem, i))
             {
+                SVAudio.Play(SVCue.NoBolt);
                 boltPanel.ShowInsufficient();
                 AnimateDragReturn();
                 return;
@@ -2335,10 +2343,7 @@ public class PickupUIController : MonoBehaviour
 
         RefreshUnlockedSlots();
         PlaySkillLoadoutSfx(unlockedSkillSelectSfx);
-        if (constantSoundAudioSource != null)
-        {
-            constantSoundAudioSource.Play();
-        }
+        mimicLoop = SVAudio.Play(SVCue.MimicLoop, transform);
     }
 
     private void CompleteMimicTargetSelection(PickupUiEntry targetEntry)
@@ -2365,10 +2370,7 @@ public class PickupUIController : MonoBehaviour
         selectingMimicTarget = false;
 
         PlayMimicSfx(mimicSuccessSfx);
-        if (constantSoundAudioSource != null)
-        {
-            constantSoundAudioSource.Stop();
-        }
+        mimicLoop.Stop();
 
         RefreshUnlockedSlots();
         RefreshEquippedSlots();
@@ -2389,11 +2391,8 @@ public class PickupUIController : MonoBehaviour
         selectingMimicTarget = false;
         StopSelectedIconFollow();
 
-        // 退出模仿时停止音效
-        if (constantSoundAudioSource != null)
-        {
-            constantSoundAudioSource.Stop();
-        }
+        mimicLoop.Stop();
+        SVAudio.Play(SVCue.MimicExit, null, mimicSfxVolume);
 
         ResolveBoltPanel();
         if (boltPanel != null)
@@ -2469,6 +2468,7 @@ public class PickupUIController : MonoBehaviour
             return true;
         }
 
+        SVAudio.Play(SVCue.Denied);
         ShowWarnPanel();
         Debug.Log("只有站在 Nature 标签的物体上时，才能装备或卸下技能。", this);
         return false;
@@ -2502,24 +2502,7 @@ public class PickupUIController : MonoBehaviour
         PlaySfx(clip, skillLoadoutSfxVolume);
     }
 
-    private void PlaySfx(AudioClip clip, float volume)
-    {
-        if (clip == null)
-        {
-            return;
-        }
-
-        if (AudioManager.Instance != null)
-        {
-            AudioManager.Instance.PlaySFX(clip, volume);
-            return;
-        }
-
-        if (fallbackAudioSource != null)
-        {
-            fallbackAudioSource.PlayOneShot(clip, volume);
-        }
-    }
+    private void PlaySfx(AudioClip clip, float volume) => SVAudio.Clip(clip, SVBus.Interface, null, volume);
 
     private SkillBase FindSkill(string exactId, string prefix)
     {

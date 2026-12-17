@@ -142,6 +142,8 @@ public class PlayerDeath : MonoBehaviour
         }
 
         isDead = true;
+        if (SVAudio.Instance) SVAudio.Instance.Dead = true;
+        SVAudio.Play(SVCue.Death);
         controller.SetVerticalVelocity(0f);
         controller.SetClimbState(false, 0f);
         controller.isGrounded = false;
@@ -297,6 +299,7 @@ public class PlayerDeath : MonoBehaviour
         airStartY = respawnPosition.y;
         wasGrounded = false;
         isDead = false;
+        if (SVAudio.Instance) SVAudio.Instance.Dead = false;
         invincibleUntil = 0f;
         deathBlockRequestFrame = -1;
         deathBlockedThisFrame = false;
